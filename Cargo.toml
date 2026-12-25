@@ -1,0 +1,21 @@
+[package]
+name = "aegis"
+version = "1.0.0"
+edition = "2021"
+rust-version = "1.80"
+description = "Reliability, availability and survivability analysis engine"
+
+[lib]
+name = "aegis"
+path = "src/lib.rs"
+
+[[bin]]
+name = "aegis"
+path = "src/main.rs"
+
+[[bench]]
+name = "monte_carlo"
+harness = false
+
+[lints.rust]
+unsafe_code = "forbid"
