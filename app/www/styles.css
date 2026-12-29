@@ -1,0 +1,135 @@
+/* www/styles.css */
+/* Minimalist dark theme for a space simulation app */
+
+/* --- General Theme Definitions --- */
+
+/* Main application body */
+body {
+    background-color: #0b0c10; /* Deep space dark background */
+    color: #c5c6c7;            /* Light grey text for high readability */
+    font-family: "Courier New", Courier, monospace; /* Terminal-like font */
+}
+
+/* Sidebar parameter panel styling */
+.well {
+    background-color: #1f2833; /* Slightly lighter dark background to pop out */
+    border: 1px solid #45a29e; /* Muted cyan border */
+}
+
+/* Notes under the controls. The default grey of Bootstrap is too dark here. */
+.help-block {
+    color: #a9b0b7;
+}
+
+/* Sliders in the accent color instead of the default blue */
+.irs--shiny .irs-bar {
+    background: #45a29e;
+    border-color: #45a29e;
+}
+
+.irs--shiny .irs-single {
+    background: #45a29e;
+    color: #0b0c10;
+}
+
+/* Keyboard focus */
+a:focus-visible,
+input:focus-visible,
+.irs-line:focus-visible {
+    outline: 2px solid #66fcf1;
+    outline-offset: 2px;
+}
+
+/* Phones */
+@media (max-width: 480px) {
+    h2 {
+        font-size: 22px;
+    }
+}
+
+/* Larger targets on touch screens */
+@media (pointer: coarse) {
+    .nav-tabs > li > a,
+    .selectize-input,
+    .dataTables_wrapper .dataTables_paginate .paginate_button {
+        min-height: 44px;
+    }
+
+    .checkbox label {
+        padding-top: 12px;
+        padding-bottom: 12px;
+    }
+
+    .irs--shiny .irs-handle {
+        top: 11px;
+        width: 36px;
+        height: 36px;
+    }
+}
+
+/* Section headers */
+h1, h2, h3 {
+    color: #66fcf1; /* Bright cyan for emphasis */
+}
+
+/* --- UI Navigation Tabs (e.g., Planetary Database) --- */
+
+/* Default (inactive) tab styling */
+.nav-tabs > li > a {
+    color: #ffffff !important; /* Forces the tab text to be pure white */
+    background-color: #1f2833; /* Matches the dark panel background */
+    border: 1px solid #45a29e; /* Muted cyan border */
+}
+
+/* Hover effect for inactive tabs */
+.nav-tabs > li > a:hover {
+    background-color: #45a29e; /* Darker cyan background on mouse hover */
+    color: #ffffff !important; /* Keeps the text white */
+}
+
+/* Active (currently selected) tab styling */
+.nav-tabs > li.active > a,
+.nav-tabs > li.active > a:focus,
+.nav-tabs > li.active > a:hover {
+    background-color: #66fcf1 !important; /* Bright cyan background to indicate selection */
+    color: #0b0c10 !important;            /* Dark text for maximum contrast against cyan */
+    border-color: #66fcf1 !important;     /* Bright cyan border */
+}
+
+/* --- DT Interactive Table Styling --- */
+
+/* Make table text and headers white */
+table.dataTable,
+table.dataTable th,
+table.dataTable td,
+.dataTables_wrapper .dataTables_length,
+.dataTables_wrapper .dataTables_filter,
+.dataTables_wrapper .dataTables_info {
+    color: #ffffff !important;
+}
+
+/* Remove default white background from table rows */
+table.dataTable tbody tr {
+    background-color: transparent !important;
+}
+
+/* Add a subtle cyan bottom border to cells for visual separation */
+table.dataTable.no-footer {
+    border-bottom: 1px solid #45a29e !important;
+}
+
+/* DataTables loads later and sets dark page numbers, so these rules need "body" to win */
+body .dataTables_wrapper .dataTables_paginate .paginate_button {
+    color: #ffffff !important;
+}
+
+body .dataTables_wrapper .dataTables_paginate .paginate_button.current,
+body .dataTables_wrapper .dataTables_paginate .paginate_button:not(.disabled):hover {
+    background: #1f2833 !important;
+    border-color: #66fcf1 !important;
+    color: #66fcf1 !important;
+}
+
+body .dataTables_wrapper .dataTables_paginate .paginate_button.disabled {
+    color: #9aa0a6 !important;
+}
