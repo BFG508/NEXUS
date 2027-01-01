@@ -24,7 +24,8 @@ IDENTIFICATION DIVISION.
            SELECT INDEXED-DB ASSIGN TO "spartan_tactical.dat"
                ORGANIZATION IS INDEXED
                ACCESS MODE IS SEQUENTIAL
-               RECORD KEY IS DB-NODE-ID.
+               RECORD KEY IS DB-NODE-ID
+               FILE STATUS IS WS-DB-STATUS.
 
            *> ------------------------------------------------------------------
            *> OUTPUT REPORT STREAM
@@ -59,7 +60,9 @@ IDENTIFICATION DIVISION.
            05  WS-EOF-DB           PIC X(01) VALUE 'N'.
                88  END-OF-DB       VALUE 'Y'.
 
-       01  WS-RECORD-COUNT         PIC 9(04) VALUE 0.
+       01  WS-RECORD-COUNT         PIC 9(06) VALUE 0.
+
+       01  WS-DB-STATUS            PIC X(02).
 
        *> ----------------------------------------------------------------------
        *> ALIGNED DETAIL LINE BUFFER (Calculated exactly to 60 Bytes)
@@ -87,6 +90,11 @@ IDENTIFICATION DIVISION.
 
            *> Allocate file locks
            OPEN INPUT INDEXED-DB
+           IF WS-DB-STATUS NOT = "00"
+               DISPLAY "[FATAL] Cannot open the indexed DB, status " WS-DB-STATUS
+               MOVE 1 TO RETURN-CODE
+               STOP RUN
+           END-IF
            OPEN OUTPUT AUDIT-REPORT
 
            PERFORM 1000-PRINT-HEADERS

@@ -19,7 +19,8 @@ IDENTIFICATION DIVISION.
            *> ------------------------------------------------------------------
            *> Binds a standard flat text file for linear, byte-by-byte ingestion.
            SELECT INIT-FILE ASSIGN TO "spartan_init.txt"
-               ORGANIZATION IS LINE SEQUENTIAL.
+               ORGANIZATION IS LINE SEQUENTIAL
+               FILE STATUS IS WS-INIT-STATUS.
 
            *> ------------------------------------------------------------------
            *> INDEXED DATABASE ENGINE (ISAM B-Tree Structure)
@@ -44,6 +45,8 @@ IDENTIFICATION DIVISION.
            05  IN-NODE-ID          PIC X(10).
            05  IN-INTEGRITY        PIC 9(03).
            05  IN-DELTA-V          PIC 9(05).
+           *> Anything here means that the line has more than 28 characters.
+           05  IN-EXCESS           PIC X(52).
 
        *> ----------------------------------------------------------------------
        *> INDEXED DATABASE DESCRIPTOR & SCHEMA
@@ -63,6 +66,10 @@ IDENTIFICATION DIVISION.
        01  WS-CONTROL-FLAGS.
            05  WS-EOF-INIT         PIC X(01) VALUE 'N'.
                88  END-OF-INIT     VALUE 'Y'.
+               88  MORE-INIT       VALUE 'N'.
+
+       01  WS-INIT-STATUS          PIC X(02).
+       01  WS-INIT-LINE            PIC 9(06) VALUE ZERO.
 
        *> Catches 2-digit OS return codes during file operations.
        01  WS-FILE-STATUS          PIC X(02).
@@ -141,6 +148,11 @@ IDENTIFICATION DIVISION.
                *> Triggers sequential-to-binary compilation if .dat is missing
                PERFORM 1000-COMPILE-DATABASE
                OPEN I-O INDEXED-DB
+           END-IF
+           IF NOT FILE-SUCCESS
+               DISPLAY "[FATAL] CANNOT OPEN THE DATABASE, STATUS " WS-FILE-STATUS
+               MOVE 1 TO RETURN-CODE
+               STOP RUN
            END-IF.
 
            *> Launch main interactive event loop
@@ -156,11 +168,30 @@ IDENTIFICATION DIVISION.
            *> PHASE 1: SEQUENTIAL TO BINARY COMPILATION (COLD BOOT)
            *> ------------------------------------------------------------------
            DISPLAY "INITIALIZING B-TREE COMPILATION. PLEASE STAND BY..."
-           OPEN INPUT INIT-FILE
+           *> The whole payload is checked first, because a database that exists
+           *> is authoritative on the next start, even if it is incomplete.
+           PERFORM 1100-OPEN-INIT
+           PERFORM 1200-READ-INIT
+           IF END-OF-INIT
+               DISPLAY "[FATAL] spartan_init.txt HAS NO RECORDS."
+               PERFORM 1900-ABORT-BOOT
+           END-IF
+           PERFORM UNTIL END-OF-INIT
+               PERFORM 1300-VALIDATE-INIT
+               PERFORM 1200-READ-INIT
+           END-PERFORM
+           CLOSE INIT-FILE
+
+           MOVE ZERO TO WS-INIT-LINE
+           SET MORE-INIT TO TRUE
+           PERFORM 1100-OPEN-INIT
            OPEN OUTPUT INDEXED-DB
+           IF NOT FILE-SUCCESS
+               DISPLAY "[FATAL] CANNOT CREATE THE DATABASE, STATUS " WS-FILE-STATUS
+               PERFORM 1900-ABORT-BOOT
+           END-IF
 
-           READ INIT-FILE AT END SET END-OF-INIT TO TRUE END-READ
-
+           PERFORM 1200-READ-INIT
            PERFORM UNTIL END-OF-INIT
                MOVE IN-NODE-TYPE TO DB-NODE-TYPE
                MOVE IN-NODE-ID   TO DB-NODE-ID
@@ -168,13 +199,55 @@ IDENTIFICATION DIVISION.
                MOVE IN-DELTA-V   TO DB-DELTA-V
 
                *> Writes to disk. COBOL engine natively handles B-Tree sorting
-               WRITE DB-RECORD END-WRITE
-
-               READ INIT-FILE AT END SET END-OF-INIT TO TRUE END-READ
+               WRITE DB-RECORD INVALID KEY CONTINUE END-WRITE
+               IF NOT FILE-SUCCESS
+                   DISPLAY "[FATAL] CANNOT STORE RECORD " WS-INIT-LINE
+                       " (" FUNCTION TRIM(IN-NODE-ID) "), STATUS " WS-FILE-STATUS
+                   CLOSE INDEXED-DB
+                   DELETE FILE INDEXED-DB
+                   PERFORM 1900-ABORT-BOOT
+               END-IF
+               PERFORM 1200-READ-INIT
            END-PERFORM
 
            CLOSE INIT-FILE
            CLOSE INDEXED-DB.
+
+       1100-OPEN-INIT.
+           OPEN INPUT INIT-FILE
+           IF WS-INIT-STATUS NOT = "00"
+               DISPLAY "[FATAL] CANNOT OPEN spartan_init.txt, STATUS " WS-INIT-STATUS
+               PERFORM 1900-ABORT-BOOT
+           END-IF.
+
+       1200-READ-INIT.
+           READ INIT-FILE
+               AT END SET END-OF-INIT TO TRUE
+               NOT AT END ADD 1 TO WS-INIT-LINE
+           END-READ
+           IF NOT END-OF-INIT AND WS-INIT-STATUS NOT = "00"
+               DISPLAY "[FATAL] CANNOT READ spartan_init.txt, STATUS " WS-INIT-STATUS
+               PERFORM 1900-ABORT-BOOT
+           END-IF.
+
+       1300-VALIDATE-INIT.
+           IF IN-NODE-TYPE = SPACES OR IN-NODE-ID = SPACES
+              OR IN-INTEGRITY IS NOT NUMERIC OR IN-DELTA-V IS NOT NUMERIC
+              OR IN-EXCESS NOT = SPACES
+               PERFORM 1400-REJECT-INIT
+           END-IF
+           IF IN-INTEGRITY > 100
+               PERFORM 1400-REJECT-INIT
+           END-IF.
+
+       1400-REJECT-INIT.
+           DISPLAY "[FATAL] INVALID RECORD " WS-INIT-LINE ": "
+               FUNCTION TRIM(INIT-REC TRAILING)
+           PERFORM 1900-ABORT-BOOT.
+
+       1900-ABORT-BOOT.
+           MOVE 1 TO RETURN-CODE
+           STOP RUN.
 
        2000-TERMINAL-LOOP.
            *> ------------------------------------------------------------------
@@ -280,7 +353,8 @@ IDENTIFICATION DIVISION.
        *> format, drastically speeding up CPU math. 'S' permits signed negatives.
        01  WS-CALC-INTEGRITY       PIC S9(04) COMP.
        01  WS-CALC-DELTA-V         PIC S9(06) COMP.
-       01  WS-MULTIPLIER           PIC 9(03)  COMP.
+       *> The largest product is 999 * 50, so the buffer needs five digits.
+       01  WS-MULTIPLIER           PIC 9(05)  COMP.
 
        LINKAGE SECTION.
        *> ----------------------------------------------------------------------

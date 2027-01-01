@@ -67,6 +67,8 @@ Before a read-only sibling analysis, refresh:
 ./spartan_snapshot_tool
 ```
 
+The import tool checks the whole queue first. If a record is wrong or a write fails, it exits with 1 and keeps the queue. The snapshot and audit tools also exit with 1 when the database is missing or a file operation fails.
+
 This makes the state transition explicit and avoids ambiguity between bootstrap data and live indexed state.
 
 ## NEXUS integration
@@ -93,7 +95,7 @@ For a reproducible study, record:
 SPARTAN uses:
 
 - GnuCOBOL for the core/indexed database/tools;
-- Python 3 for bootstrap generation and NEXUS adapters;
+- Python 3 for bootstrap generation;
 - `pytest` for Python regression tests.
 
 Compile the COBOL programs with:
@@ -111,12 +113,13 @@ cobc -x -free -o spartan_audit_tool spartan_audit_tool.cbl
 ```text
 SPARTAN/
 ├── tests/
-│   └── test_spartan.py            Python format/state tests
+│   └── test_spartan.py            Tests of the generator and the compiled COBOL tools
 ├── spartanGen.py                  Bootstrap telemetry generator
 ├── spartan_core.cbl               Indexed DB + interactive terminal + physics demo
 ├── spartan_import_tool.cbl        Apply queued fixed-width updates
 ├── spartan_snapshot_tool.cbl      Export authoritative state snapshot
 ├── spartan_audit_tool.cbl         Human-readable indexed-state audit
+├── CHANGELOG.md
 ├── VERSION
 └── README.md
 ```
