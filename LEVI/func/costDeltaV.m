@@ -9,7 +9,7 @@ function [J, nrev_best] = costDeltaV(tvec, r0_base, v0_ini_base, r_base, v_fin_b
 %   v0_ini_base - Baseline initial velocity [3x1] (km/s)
 %   r_base      - Baseline final position   [3x1] (km)
 %   v_fin_base  - Baseline final velocity   [3x1] (km/s)
-%   a0, af      - Initial/final semi-major axis (km)
+%   a0, af      - Initial/final semi-major axis (km) (kept for compatibility, not used)
 %   T_media     - Mean orbital period (s)
 %   tf          - Total mission time (s)
 %   mu          - Gravitational parameter (km^3/s^2)
@@ -57,36 +57,19 @@ function [J, nrev_best] = costDeltaV(tvec, r0_base, v0_ini_base, r_base, v_fin_b
 
     for nrev = n_min:n_max
         try
-            if nrev > 0
-                tbi = computeTBI(nrev, a0, af, mu);  % seeds for multi-rev
-            else
-                tbi = [];
-            end
-
-            % Short-way
-            [v0_S, v_S, errS, flagS] = lambertUniVar( ...
-                r0_new, r_new, v0_new, 'S', 'L', nrev, tof, tbi, mu);
-            if strcmp(errS,'ok') && strcmp(flagS,'ok')
-                dV_S = norm(v0_S - v0_new) + norm(v_new - v_S);
-            else
-                dV_S = inf;
-            end
-
-            % Long-way
-            [v0_L, v_L, errL, flagL] = lambertUniVar( ...
-                r0_new, r_new, v0_new, 'L', 'L', nrev, tof, tbi, mu);
-            if strcmp(errL,'ok') && strcmp(flagL,'ok')
-                dV_L = norm(v0_L - v0_new) + norm(v_new - v_L);
-            else
-                dV_L = inf;
-            end
-
-            % Pick better branch
-            if isfinite(dV_S) || isfinite(dV_L)
-                dV_curr = min(dV_S, dV_L);
-                if dV_curr > 0 && isfinite(dV_curr) && dV_curr < dv_best
-                    dv_best   = dV_curr;
-                    nrev_best = nrev;
+            % Both directions, and both branches when there are revolutions
+            branches = 'L';
+            if nrev > 0, branches = 'LH'; end
+            for dm = 'SL'
+                for df = branches
+                    [v0_t, v_t, status] = lambertUniVar( ...
+                        r0_new, r_new, v0_new, dm, df, nrev, tof, [], mu);
+                    if ~strcmp(status, 'ok'), continue; end
+                    dV = norm(v0_t - v0_new) + norm(v_new - v_t);
+                    if dV > 0 && dV < dv_best
+                        dv_best   = dV;
+                        nrev_best = nrev;
+                    end
                 end
             end
         catch

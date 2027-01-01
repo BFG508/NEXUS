@@ -29,15 +29,16 @@ function [v1dv, v2dv] = lambhodograph(r1, r2, p, e, dnu, mu)
         error('lambhodograph: e must be non-negative');
     end
 
-    % Orbital plane normal (direction of motion given by right-hand rule)
+    % Plane normal along the angular momentum. Past 180 degrees the motion
+    % goes against the right-hand rule from r1 to r2.
+    dnu = mod(dnu, 2*pi);
     h = cross(r1, r2);
-    if norm(h) < 1e-12
-        % Degenerate geometry: build a surrogate normal using z-axis
-        zhat = [0;0;1];
-        h = cross(r1, zhat);
-        if norm(h) < 1e-12, h = cross(r2, zhat); end
+    if norm(h) < 1e-9 * r1mag * r2mag
+        error('lambhodograph:undefinedPlane', ...
+            'r1 and r2 are aligned, so they do not define the transfer plane.');
     end
     hhat = h / norm(h);
+    if dnu > pi, hhat = -hhat; end
 
     % Radial and transverse unit vectors
     er1 = r1 / r1mag;
@@ -45,47 +46,19 @@ function [v1dv, v2dv] = lambhodograph(r1, r2, p, e, dnu, mu)
     et1 = cross(hhat, er1);
     et2 = cross(hhat, er2);
 
-    % Circular limit: e ~ 0 ⇒ purely transverse speed
-    if e < 1e-10
-        vscale = sqrt(mu / p);
-        v1dv = vscale * et1;
-        v2dv = vscale * et2;
-        return;
+    % The conic equation gives e*cos(nu) at both ends. Their angle sum gives
+    % e*sin(nu) with its sign, and stays accurate close to the apsides.
+    ecos1 = p/r1mag - 1;
+    ecos2 = p/r2mag - 1;
+    esin1 = (ecos1*cos(dnu) - ecos2) / sin(dnu);
+    esin2 = (ecos1 - ecos2*cos(dnu)) / sin(dnu);
+    if abs(hypot(ecos1, esin1) - e) > 1e-5 * max(1, e)
+        error('lambhodograph:inconsistentOrbit', ...
+            'p, e and dnu do not describe one conic through r1 and r2.');
     end
-
-    % Compute cos(nu1), cos(nu2) from geometry p, e, r
-    cos1 = max(-1,min(1,(p/r1mag - 1)/e));
-    cos2 = max(-1,min(1,(p/r2mag - 1)/e));
-
-    % Choose sin signs so that (nu2 - nu1) ≈ dnu (wrapped to [0,2π))
-    s1 = sqrt(max(0,1 - cos1^2));
-    s2 = sqrt(max(0,1 - cos2^2));
-
-    candidates = [ +s1, +s2;
-                   +s1, -s2;
-                   -s1, +s2;
-                   -s1, -s2 ];
-    bestIdx = 1; bestErr = inf;
-    for k = 1:4
-        nu1 = atan2(candidates(k,1), cos1);
-        nu2 = atan2(candidates(k,2), cos2);
-        d = wrapTo2Pi(nu2 - nu1);
-        err = abs(d - wrapTo2Pi(dnu));
-        if err < bestErr
-            bestErr = err;
-            bestIdx = k;
-        end
-    end
-    sin1 = candidates(bestIdx,1);
-    sin2 = candidates(bestIdx,2);
 
     % Polar components and vectors
     vscale = sqrt(mu / p);
-    vr1 = vscale * e * sin1;
-    vth1 = vscale * (1 + e*cos1);
-    vr2 = vscale * e * sin2;
-    vth2 = vscale * (1 + e*cos2);
-
-    v1dv = vr1 * er1 + vth1 * et1;
-    v2dv = vr2 * er2 + vth2 * et2;
+    v1dv = vscale * (esin1 * er1 + (1 + ecos1) * et1);
+    v2dv = vscale * (esin2 * er2 + (1 + ecos2) * et2);
 end

@@ -26,7 +26,7 @@ function yp = zonalEquationMotion(y, J2, J3, Re, mu, doJ2, doJ3)
     rv = y(1:3);
     r  = norm(rv);
     if r <= 0 || ~isfinite(r)
-        error('eq_mov_J2:badState','Invalid position norm.');
+        error('zonalEquationMotion:badState','Invalid position norm.');
     end
 
     % Two-body acceleration
@@ -38,7 +38,6 @@ function yp = zonalEquationMotion(y, J2, J3, Re, mu, doJ2, doJ3)
         s = z / r;                 % z/r
         r2 = r*r;                  
         r5 = r2*r2*r;
-        r7 = r5*r2;
     end
 
     % J2 contribution
@@ -54,11 +53,13 @@ function yp = zonalEquationMotion(y, J2, J3, Re, mu, doJ2, doJ3)
 
     % J3 contribution
     if doJ3
-        fJ3 = (5/2) * J3 * mu * Re^3 / r7;
+        % Gradient of -mu*J3*Re^3/r^4 * (5*s^3 - 3*s)/2
+        r6  = r5*r;
+        fJ3 = (5/2) * J3 * mu * Re^3;
         aJ3 = fJ3 * [ ...
-            rv(1) * (7*s^3 - 3*s); ...
-            rv(2) * (7*s^3 - 3*s); ...
-            rv(3) * (6*s^2 - 7*s^4 - 3/5) ...
+            rv(1) / r6 * (7*s^3 - 3*s); ...
+            rv(2) / r6 * (7*s^3 - 3*s); ...
+            (7*s^4 - 6*s^2 + 3/5) / r5 ...
         ];
         acc = acc + aJ3;
     end

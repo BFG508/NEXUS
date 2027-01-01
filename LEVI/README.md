@@ -20,19 +20,29 @@ The project is intended for algorithm study, numerical comparison, and NEXUS tra
 
 The suite is designed for comparative study; agreement between algorithms should be checked for the specific geometry/time-of-flight regime being analyzed.
 
-The elliptic Gauss solver brackets its scalar transfer relation and sums the Gauss series to convergence. Regression tests check circular arcs from 30° to 170° against analytical velocities, verify arrival by Kepler propagation, and recover eccentric-orbit transfers.
+| Solver | Direction | Revolutions | Orbits |
+| --- | --- | --- | --- |
+| `lambertUniVar` | both | any, two branches each | elliptic and hyperbolic |
+| `lambertb` | both | any, two branches each | elliptic and hyperbolic |
+| `lambertGauss` | both | 0 | elliptic |
+
+`lambertUniVar` is the reference solver. Battin iterates without a bracket, so it can stop without an answer.
+
+Every solver propagates its solution with `kepler` and returns `ok` only if it reaches the target with a relative error below 1e-6. Otherwise the status gives the reason and the velocities are `NaN`. A transfer of 180 degrees is always an error, because two aligned positions do not define a plane.
+
+Distances are in km, times in s, angles in rad and `mu` in km^3/s^2. All vectors use one inertial frame centred on the body.
 
 ### Transfer timing and ΔV optimization
 
-`optimizationSimplex.m` and `costDeltaV.m` provide a custom simplex-based search over transfer timing/cost. `computeTBI.m` supports time-bound calculations used in multi-revolution studies.
+`optimizationSimplex.m` and `costDeltaV.m` provide a custom simplex-based search over transfer timing/cost. `computeTBI.m` gives rough multi-revolution times that do not depend on the geometry.
 
 ### Two-body propagation
 
-`kepler.m` provides scriptable two-body propagation. `run_demo.m` supplies a minimal command-line-compatible demonstration independent of the Live Script.
+`kepler.m` propagates elliptic, parabolic and hyperbolic orbits forwards and backwards. Tests compare it with `ode113`: positions agree within 1 m after several revolutions. `run_demo.m` supplies a minimal command-line-compatible demonstration independent of the Live Script.
 
 ### Zonal perturbation exploration
 
-`zonalEquationMotion.m` supports numerical propagation with Earth zonal-harmonic terms used by the project to explore J2/J3 effects against a two-body reference.
+`zonalEquationMotion.m` supports numerical propagation with Earth zonal-harmonic terms used by the project to explore J2/J3 effects against a two-body reference. The axis of the body is `z`. Tests compare both terms with the numerical gradient of their potentials.
 
 ### Live engineering demonstration
 
@@ -61,6 +71,7 @@ A reasonably recent MATLAB release is recommended. GitHub Actions provides the c
 ```text
 LEVI/
 ├── func/
+│   ├── arrivesAtTarget.m          Check shared by the Lambert solvers
 │   ├── computeTBI.m               Multi-revolution timing helper
 │   ├── costDeltaV.m               Optimization cost
 │   ├── findc2c3.m                 Stumpff functions
@@ -73,9 +84,11 @@ LEVI/
 │   ├── optimizationSimplex.m      Timing/ΔV optimization
 │   └── zonalEquationMotion.m      Zonal-perturbation ODE
 ├── tests/
-│   └── test_smoke.m               MATLAB smoke tests
+│   ├── test_smoke.m               MATLAB smoke tests
+│   └── test_solvers.m             Checks against independent references
 ├── LEVI.mlx                       Interactive Live Script
 ├── run_demo.m                     Scriptable demonstration
+├── CHANGELOG.md
 ├── VERSION
 └── README.md
 ```

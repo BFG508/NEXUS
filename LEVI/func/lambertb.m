@@ -16,21 +16,20 @@ function [v1t, v2t, errFlag] = lambertb(r1, r2, v1, dm, de, nrev, dtsec, mu)
 % Outputs:
 %   v1t    - Transfer velocity at r1 [3x1] (km/s)
 %   v2t    - Transfer velocity at r2 [3x1] (km/s)
-%   errFlag- Error flag: 'ok', 'no convergence', 'parameter error', 'invalid orbital parameters'
+%   errFlag- 'ok', or the reason why there is no verified solution
 %==========================================================================
 
     %------------------------------ Settings -------------------------------
-    tolStd  = 1e-8;        % Convergence tolerance
-    maxIterStd  = 30;      % Max iterations for standard branch
-    maxIterHigh = 20;      % Max iterations for high-energy branch
+    tolStd  = 1e-13;       % Relative convergence tolerance on x
+    maxIter = 500;         % The substitution converges linearly
 
     %------------------------------ Init -----------------------------------
     errFlag = 'ok';
     y = 0.0;
 
-    % Default outputs (in case of hard failure)
-    v1t = [1000; 1000; 1000];
-    v2t = [1000; 1000; 1000];
+    % Outputs when there is no verified solution
+    v1t = NaN(3,1);
+    v2t = NaN(3,1);
 
     % Ensure column vectors
     if size(r1,2) > size(r1,1), r1 = r1.'; end
@@ -55,6 +54,12 @@ function [v1t, v2t, errFlag] = lambertb(r1, r2, v1, dm, de, nrev, dtsec, mu)
 
     rcrossr     = cross(r1, r2);
     sinDeltaNu  = norm(rcrossr) / (r1mag * r2mag);
+    dm = upper(char(dm));
+    de = upper(char(de));
+    if sinDeltaNu < 1e-9
+        errFlag = 'Transfer plane is not defined: r1 and r2 are aligned';
+        return;
+    end
     if dm == 'S'               % short-way
         % keep positive
     else                       % long-way
@@ -87,7 +92,7 @@ function [v1t, v2t, errFlag] = lambertb(r1, r2, v1, dm, de, nrev, dtsec, mu)
         x     = 10.0;
         loops = 1;
 
-        while (abs(xn - x) >= tolStd) && (loops <= maxIterHigh)
+        while (abs(xn - x) > tolStd * max(abs(xn), 1e-3)) && (loops <= maxIter)
             x = xn;
 
             temp  = 1.0 / (2.0 * (L - x^2));
@@ -111,12 +116,17 @@ function [v1t, v2t, errFlag] = lambertb(r1, r2, v1, dm, de, nrev, dtsec, mu)
             sqrtTerm = sqrt( (m/(y^2) - (1.0 + L))^2 - 4.0*L );
             xn = 0.5 * ( (m/(y^2) - (1.0 + L)) - sqrtTerm );
 
-            if isnan(y)
-                xn = 1.0;
+            if ~isreal(xn) || ~isfinite(xn) || xn <= 0
+                errFlag = 'No convergence';
+                return;
             end
             loops = loops + 1;
         end
 
+        if loops > maxIter
+            errFlag = 'No convergence';
+            return;
+        end
         x = xn;
 
         a = s * (1.0 + lam)^2 * (1.0 + x) * (L + x) / (8.0 * x);
@@ -130,14 +140,14 @@ function [v1t, v2t, errFlag] = lambertb(r1, r2, v1, dm, de, nrev, dtsec, mu)
             return;
         end
 
-        [v1t, v2t] = lambhodograph(r1, v1, r2, p, ecc, dnu, dtsec);
+        [u1, u2] = lambhodograph(r1, r2, p, ecc, dnu, mu);
 
     else
         %---------------------- Standard branch ----------------------------
         loops = 1;
         x = 10.0;
 
-        while (abs(xn - x) >= tolStd) && (loops <= maxIterStd)
+        while (abs(xn - x) > tolStd * max(abs(xn), 1e-3)) && (loops <= maxIter)
             x = xn;
 
             if nrev > 0
@@ -166,14 +176,15 @@ function [v1t, v2t, errFlag] = lambertb(r1, r2, v1, dm, de, nrev, dtsec, mu)
             sqrtTerm = sqrt( ((1.0 - L) * 0.5)^2 + m/(y^2) );
             xn = sqrtTerm - 0.5*(1.0 + L);
 
-            if isnan(y)
-                y = 75.0; xn = 1.0;
+            if ~isreal(xn) || ~isfinite(xn) || xn <= -1 || (nrev > 0 && xn <= 0)
+                errFlag = 'No convergence';
+                return;
             end
 
             loops = loops + 1;
         end
 
-        if loops < maxIterStd
+        if loops <= maxIter
             % Thompson focal parameter
             p = (2.0 * r1mag * r2mag * y^2 * (1.0 + x)^2 * sin(0.5*dnu)^2) ...
                 / ( m * s * (1 + lam)^2 );
@@ -190,9 +201,17 @@ function [v1t, v2t, errFlag] = lambertb(r1, r2, v1, dm, de, nrev, dtsec, mu)
                 return;
             end
 
-            [v1t, v2t] = lambhodograph(r1, r2, p, ecc, dnu, mu);
+            [u1, u2] = lambhodograph(r1, r2, p, ecc, dnu, mu);
         else
             errFlag = 'No convergence';
+            return;
         end
     end
+
+    if ~arrivesAtTarget(r1, u1, r2, u2, dtsec, mu)
+        errFlag = 'Solution does not reach r2';
+        return;
+    end
+    v1t = u1;
+    v2t = u2;
 end

@@ -13,8 +13,8 @@ function [v1, v2, deltaV1, deltaV2, deltaV, flag, a, e] = lambertGauss(r1, v1_in
 %   mu         - Gravitational parameter (km^3/s^2)
 %
 % Outputs:
-%   v1      - Transfer velocity at r1 [3x1] (km/s)
-%   v2      - Transfer velocity at r2 [3x1] (km/s)
+%   v1      - Transfer velocity at r1 [3x1] (km/s), NaN unless flag is 'ok'
+%   v2      - Transfer velocity at r2 [3x1] (km/s), NaN unless flag is 'ok'
 %   deltaV1 - Required ΔV at departure (km/s)
 %   deltaV2 - Required ΔV at arrival (km/s)
 %   deltaV  - Total ΔV = deltaV1 + deltaV2 (km/s)
@@ -24,7 +24,7 @@ function [v1, v2, deltaV1, deltaV2, deltaV, flag, a, e] = lambertGauss(r1, v1_in
 %==========================================================================
 
     %------------------------------ Config ---------------------------------
-    tol             = 1e-10;      % Relative tolerance on elliptic-domain boundary
+    tol             = 1e-12;      % Relative tolerance on elliptic-domain boundary
     maxIter          = 100;       % Safety limit for iterations
     verify_fg_tol    = 1e-2;      % Tolerance for f*gdot - fdot*g ≈ 1 check
     small            = 1e-12;     % Small number for zero-guards
@@ -55,8 +55,8 @@ function [v1, v2, deltaV1, deltaV2, deltaV, flag, a, e] = lambertGauss(r1, v1_in
     dm = upper(dm);
 
     %-------------------------- Initialization -----------------------------
-    v1 = zeros(3,1);
-    v2 = zeros(3,1);
+    v1 = NaN(3,1);
+    v2 = NaN(3,1);
     deltaV1 = NaN; deltaV2 = NaN; deltaV = NaN;
     a = NaN; e = NaN;
 
@@ -72,7 +72,7 @@ function [v1, v2, deltaV1, deltaV2, deltaV, flag, a, e] = lambertGauss(r1, v1_in
         sin_deltanu = -sqrt(max(0, 1.0 - cos_deltanu^2));
     end
 
-    deltanu = atan2(sin_deltanu, cos_deltanu);
+    deltanu = mod(atan2(sin_deltanu, cos_deltanu), 2*pi);
     cos_half_deltanu = cos(0.5*deltanu);
     if abs(cos_half_deltanu) < 1e-12
         flag = 'Singular case: Δν ≈ 180° not supported by Gauss method';
@@ -92,68 +92,37 @@ function [v1, v2, deltaV1, deltaV2, deltaV, flag, a, e] = lambertGauss(r1, v1_in
     m = (mu * flightTime^2) / denom_cubed;
 
     %---------------- Bracketed solve of the elliptic Gauss relation --------
-    % y = 1 + x2(x1)*(l+x1), m = y^2*(l+x1). On the elliptic
-    % branch x1 lies in [0,1), and the residual is monotone increasing.
+    % y = 1 + x2(x1)*(l+x1) and m = y^2*(l+x1), with x1 = sin(dE/4)^2 in (0,1).
+    % On the long way l and m are negative and so is y, the ratio between
+    % sector and triangle. orientation makes both cases increase with x1.
+    orientation = sign(cos_half_deltanu);
+    gauss_residual = @(x) orientation * ((l + x) * (1 + gauss_x2(x)*(l + x))^2 - m);
     lower_bound = 0.0;
-    upper_bound = 0.5;
-    lower_residual = l * (1 + (4/3)*l)^2 - m;
-    if lower_residual > tol * max(1.0, m)
+    upper_bound = 1.0 - 1e-12;
+    if gauss_residual(lower_bound) > tol * max(1.0, abs(m))
         flag = 'No elliptic solution in Gauss convergence domain';
         return;
     end
-    bracketed = false;
-    for bracket_iter = 1:20
-        [x2, series_ok] = gauss_series(upper_bound);
-        if ~series_ok
-            flag = 'No convergence summing Gauss series';
-            return;
-        end
-        upper_y = 1 + x2*(l + upper_bound);
-        if (l + upper_bound)*upper_y^2 >= m
-            bracketed = true;
-            break;
-        end
-        upper_bound = 0.5 * (1 + upper_bound);
-    end
-    if ~bracketed
+    if gauss_residual(upper_bound) < 0
         flag = 'No elliptic solution bracket for Gauss equation';
         return;
     end
-
-    converged = false;
     for iter = 1:maxIter
         x1 = 0.5 * (lower_bound + upper_bound);
-        [x2, series_ok] = gauss_series(x1);
-        if ~series_ok
-            flag = 'No convergence summing Gauss series';
-            return;
-        end
-        y = 1 + x2*(l + x1);
-        residual = (l + x1)*y^2 - m;
-        if abs(residual) <= 1e-12 * max(1.0, m)
-            converged = true;
-            break;
-        end
-        if residual > 0
+        if x1 <= lower_bound || x1 >= upper_bound, break; end
+        if gauss_residual(x1) > 0
             upper_bound = x1;
         else
             lower_bound = x1;
         end
     end
-    if ~converged
-        flag = 'No convergence solving Gauss equation';
-        return;
-    end
+    y = 1 + gauss_x2(x1)*(l + x1);
 
     %---------------------- Orbital parameters (p,a,e) ----------------------
     % From Gauss relations
     cos_deltaE2 = 1 - 2*x1;                         % cos(ΔE/2)
     sin2_term = max(0, 1.0 - cos_deltaE2^2);        % to avoid tiny negatives
-    if dm=='S'
-        sindeltaE2 = sqrt(sin2_term);
-    else
-        sindeltaE2 = -sqrt(sin2_term);
-    end
+    sindeltaE2 = sqrt(sin2_term);                   % dE/2 is in (0,pi)
 
     % Semi-latus rectum
     p = (y^2 * mag_r1^2 * mag_r2^2 * sin_deltanu^2) / (mu * flightTime^2);
@@ -198,40 +167,39 @@ function [v1, v2, deltaV1, deltaV2, deltaV, flag, a, e] = lambertGauss(r1, v1_in
     fg_rel = f*gdot - fdot*g;
     if abs(fg_rel - 1.0) > verify_fg_tol
         flag = sprintf('f*gdot - fdot*g = %.6f (expected ≈ 1)', fg_rel);
-        % We still proceed, but mark the warning in flag.
-    else
-        flag = 'ok';
+        return;
     end
 
     %---------------------- Transfer velocities v1, v2 ----------------------
-    v1 = (r2 - f*r1) / g;
-    v2 = (gdot*r2 - r1) / g;
+    u1 = (r2 - f*r1) / g;
+    u2 = (gdot*r2 - r1) / g;
+    if ~arrivesAtTarget(r1, u1, r2, u2, flightTime, mu)
+        flag = 'Solution does not reach r2';
+        return;
+    end
+    v1 = u1;
+    v2 = u2;
+    flag = 'ok';
 
     %---------------------------- ΔV accounting -----------------------------
     deltaV1 = norm(v1_ini - v1);
     deltaV2 = norm(v2 - v2_fin);
     deltaV  = deltaV1 + deltaV2;
-
-    %---------------------- Final physical sanity checks --------------------
-    if strcmp(flag,'ok')
-        if e < 0 || e >= 1 || a <= 0 || p <= 0
-            flag = 'Invalid orbital parameters after solution';
-        end
-    end
 end
 
-function [x2, converged] = gauss_series(x1)
-% Sum the Gauss series to convergence, rather than truncating at x1^4.
-term = 1.0;
-series = 1.0;
-converged = false;
-for n = 1:1000
-    term = term * x1 * (2*n + 4) / (2*n + 3);
-    series = series + term;
-    if abs(term) <= 1e-14 * max(1.0, abs(series))
-        converged = true;
-        break;
+function x2 = gauss_x2(x1)
+% (dE - sin(dE)) / sin(dE/2)^3 as a function of x1 = sin(dE/4)^2. The closed
+% form loses digits near zero, where the Gauss series converges fast.
+    if x1 > 0.1
+        half = 2 * asin(sqrt(x1));
+        x2 = (2*half - sin(2*half)) / sin(half)^3;
+        return;
     end
-end
-x2 = (4/3) * series;
+    term = 1.0;
+    series = 1.0;
+    for n = 1:40
+        term = term * x1 * (2*n + 4) / (2*n + 3);
+        series = series + term;
+    end
+    x2 = (4/3) * series;
 end

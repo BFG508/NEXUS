@@ -1,8 +1,10 @@
 function tbi = computeTBI(nmax, a0, a, mu)
 %==========================================================================
-% computeTBI: Computes lower-bound seed values for multi-revolution Lambert
-%             branches. Returns (psi, estimated minimum time of flight) pairs
-%             for n = 1..nmax, to initialize multi-rev solvers.
+% computeTBI: Rough values for a multi-revolution transfer: the middle of
+%             each revolution interval in psi, and the time it takes on an
+%             orbit with the mean semi-major axis. They do not depend on the
+%             transfer geometry, so they are estimates and not bounds.
+%             lambertUniVar finds the true minimum time by itself.
 %
 % Inputs:
 %   nmax - Maximum number of revolutions to compute (positive integer)
@@ -12,8 +14,8 @@ function tbi = computeTBI(nmax, a0, a, mu)
 %
 % Outputs:
 %   tbi  - [nmax x 2] array where:
-%          tbi(n,1) = seed psi value for n revolutions (-)
-%          tbi(n,2) = estimated lower-bound time of flight for n rev (s)
+%          tbi(n,1) = middle psi value for n revolutions (-)
+%          tbi(n,2) = time of flight at that psi on the mean orbit (s)
 %==========================================================================
 
     %----------------------------- Validation ------------------------------
@@ -32,7 +34,7 @@ function tbi = computeTBI(nmax, a0, a, mu)
     end
 
     %--------------------------- Output matrix -----------------------------
-    % [nmax x 2]: column 1 = psi seed, column 2 = TOF lower-bound estimate
+    % [nmax x 2]: column 1 = psi, column 2 = time of flight
     tbi = zeros(nmax, 2);
 
     %--------------------------- Pre-computations --------------------------
@@ -47,27 +49,13 @@ function tbi = computeTBI(nmax, a0, a, mu)
 
     %----------------------- Loop over revolutions -------------------------
     for n = 1:nmax
-        % Seed for the universal-variable parameter psi at the n-rev branch.
-        % Note: psi = 4*pi^2*n^2 is a heuristic upper-limit/seed, not the
-        % exact geometric minimum; it is intended to bracket/initialize.
-        psi = 4 * pi^2 * n^2;
-
-        % Lower-bound TOF estimate (heuristic): n full revs + half rev,
-        % then halved due to transfer geometry considerations.
-        tof_min_est = (n + 0.5) * T_mean / 2;
+        % psi is the squared change in eccentric anomaly. The n-revolution
+        % interval runs from (2*pi*n)^2 to (2*pi*(n+1))^2.
+        psi = ((2*n + 1) * pi)^2;
+        tof_mid = (n + 0.5) * T_mean;
 
         % Store results
         tbi(n, 1) = psi;
-        tbi(n, 2) = tof_min_est;
-    end
-
-    %----------------------------- Sanity check ----------------------------
-    % Ensure TOF estimates are monotonically increasing with n
-    if nmax > 1
-        dT = diff(tbi(:,2));
-        if any(dT <= 0)
-            warning('computeTBI:nonMonotonicTOF', ...
-                'Estimated TOF is not strictly increasing with n.');
-        end
+        tbi(n, 2) = tof_mid;
     end
 end

@@ -38,58 +38,23 @@ function [r_f, v_f, errFlag] = kepler(r0, v0, t, mu)
         return;
     end
 
-    tol = 1e-8;
-    maxIter = 50;
-
     r0m  = sqrt(sum(r0.^2, 1)); % vecnorm(r0, 2, 1) fallback for older versions
     v0m  = sqrt(sum(v0.^2, 1));
-    vr0  = sum(r0 .* v0, 1) ./ r0m;
+    rv0  = sum(r0 .* v0, 1);
     alpha = 2 ./ r0m - v0m.^2 ./ mu;
 
-    % Initial guess for chi
+    % A closed orbit repeats, so only the fraction of a period matters.
+    idx_ell = alpha > 0;
+    period = 2*pi ./ sqrt(mu .* alpha(idx_ell).^3);
+    t(idx_ell) = rem(t(idx_ell), period);
+
     chi = zeros(1, N);
-    
-    idx_ell = alpha > 1e-8;
-    if any(idx_ell)
-        chi(idx_ell) = sqrt(mu) .* abs(alpha(idx_ell)) .* t(idx_ell);
-    end
-    
-    idx_hyp = alpha < -1e-8;
-    if any(idx_hyp)
-        a_hyp = 1 ./ alpha(idx_hyp);
-        inside = -2 * mu .* alpha(idx_hyp) .* t(idx_hyp) ./ ...
-                 (vr0(idx_hyp) + sign(t(idx_hyp)) .* sqrt(-mu ./ a_hyp) .* (1 - r0m(idx_hyp) .* alpha(idx_hyp)));
-        inside = max(inside, 1e-12);
-        chi(idx_hyp) = sign(t(idx_hyp)) .* sqrt(-a_hyp) .* log(inside);
-    end
-    
-    idx_par = ~(idx_ell | idx_hyp);
-    if any(idx_par)
-        chi(idx_par) = sqrt(mu) .* t(idx_par) ./ max(1.0, r0m(idx_par));
-    end
-
-    chi_old = zeros(1, N); 
-    it = 0;
-    
-    active = active_t;
-    
-    while any(active) && it < maxIter
-        it = it + 1;
-        chi_old(active) = chi(active);
-
-        z = alpha(active) .* chi(active).^2;
-        [C, S] = findc2c3(z);
-
-        rmag = chi(active).^2 .* C + vr0(active)/sqrt(mu) .* chi(active) .* (1 - z.*S) + r0m(active) .* (1 - z.*C);
-        F    = chi(active).^3 .* S + vr0(active)/sqrt(mu) .* chi(active).^2 .* C + r0m(active) .* chi(active) .* (1 - z.*S) - sqrt(mu).*t(active);
-        dF   = rmag;  % derivative is the current range
-
-        chi(active) = chi(active) - F ./ dF;
-        active(active) = abs(chi(active) - chi_old(active)) > tol;
-    end
-
-    if it >= maxIter
-        errFlag = 'Kepler propagation did not converge for some inputs';
+    for k = 1:N
+        if ~active_t(k) || t(k) == 0, continue; end
+        [chi(k), converged] = solveChi(r0m(k), rv0(k), alpha(k), t(k), mu);
+        if ~converged
+            errFlag = 'Kepler propagation did not converge for some inputs';
+        end
     end
 
     z = alpha .* chi.^2;
@@ -109,7 +74,54 @@ function [r_f, v_f, errFlag] = kepler(r0, v0, t, mu)
 
     % Consistency check
     check = abs(f .* gdot - fdot .* g - 1);
-    if any(check(active_t) > 1e-2)
+    if any(~(check(active_t) <= 1e-6))
         errFlag = 'f*gdot - fdot*g deviation detected';
     end
+end
+
+function [chi, converged] = solveChi(r0, rv0, alpha, t, mu)
+% Newton iteration on Kepler's universal equation, kept inside a bracket.
+% The equation increases with chi because its derivative is the radius.
+    sqmu = sqrt(mu);
+    direction = sign(t);
+    target = sqmu * abs(t);
+    sigma = direction * rv0 / sqmu;
+
+    if alpha > 0
+        upper = 2*pi / sqrt(alpha);
+    else
+        upper = sqmu * abs(t) / r0;
+        for k = 1:200
+            if keplerTime(upper, r0, sigma, alpha) >= target, break; end
+            upper = 2 * upper;
+        end
+    end
+    lower = 0;
+    chi = min(max(target * max(alpha, 0), 0.01*upper), 0.99*upper);
+
+    converged = false;
+    for k = 1:200
+        [value, slope] = keplerTime(chi, r0, sigma, alpha);
+        if value > target, upper = chi; else, lower = chi; end
+        next = chi - (value - target) / slope;
+        if ~(next > lower && next < upper)
+            next = 0.5 * (lower + upper);
+        end
+        step = abs(next - chi);
+        chi = next;
+        if step <= 4 * eps(chi)
+            converged = true;
+            break;
+        end
+    end
+    % The bracket is at rounding level even if Newton still jitters.
+    converged = converged || (upper - lower) <= 1e-12 * upper || step <= 1e-12 * chi;
+    chi = direction * chi;
+end
+
+function [value, radius] = keplerTime(chi, r0, sigma, alpha)
+    z = alpha * chi^2;
+    [C, S] = findc2c3(z);
+    value = chi^3*S + sigma*chi^2*C + r0*chi*(1 - z*S);
+    radius = chi^2*C + sigma*chi*(1 - z*S) + r0*(1 - z*C);
 end
