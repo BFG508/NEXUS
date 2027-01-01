@@ -12,17 +12,21 @@ galactic sectors.
 # Submodules
 - `stars.jl`       — Spectral classification, luminosity, and main-sequence physics.
 - `planets.jl`     — Orbital mechanics, atmospheric thermodynamics, habitability.
-- `culture_gen.jl` — Belief-system inference from planetary boundary conditions.
+- `culture_generator.jl` — Belief-system inference from planetary boundary conditions.
 
 # Quick Start
 ```julia
-using Astra
+using astra
 
 # Generate a random main-sequence star
 star = generate_star()
 
 # Generate an orbital system around it
 system = generate_system(star)
+
+# Every generator takes an `rng`, so a seed fixes the whole system
+using Random
+same = generate_system(generate_star(rng=Xoshiro(42)); rng=Xoshiro(7))
 
 # Inspect habitability
 for planet in system.planets
@@ -39,6 +43,7 @@ using Unitful
 using Unitful: @u_str
 using Distributions
 using DataFrames
+using Random: AbstractRNG, default_rng
 
 # ──────────────────────────────────────────────────────────
 #  Physical Constants (SI / CGS where convenient)

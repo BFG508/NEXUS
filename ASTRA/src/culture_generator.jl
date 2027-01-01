@@ -1,5 +1,5 @@
 # ══════════════════════════════════════════════════════════════════════
-#  culture_gen.jl — Sociological Inference Engine
+#  culture_generator.jl — Sociological Inference Engine
 # ══════════════════════════════════════════════════════════════════════
 #
 #  Infers hypothetical civilizations, societal archetypes, and belief
@@ -7,37 +7,20 @@
 #  planet and star.
 # ══════════════════════════════════════════════════════════════════════
 
-"""
-    Civilization
-
-Immutable structure representing a hypothetical civilization.
-"""
-struct Civilization
-    name::String
-    tech_level::String
-    societal_archetype::String
-    belief_system::String
-    economic_system::String
-    conflict_tendency::String
-end
-
 # ──────────────────────────────────────────────────────────
 #  Generators & Heuristics
 # ──────────────────────────────────────────────────────────
 
-function _generate_civ_name(planet_name::String)
+function _generate_civ_name(rng::AbstractRNG, planet_name::String)
     suffixes = ["ans", "ians", "ites", "ese", "i", "oids"]
-    base = split(planet_name, " ")[1] # Use the star prefix
-    # Simplify the base name to sound like a species
-    base = replace(base, r"[^A-Za-z]" => "") 
-    base = titlecase(lowercase(base))
-    if length(base) < 3
-        base = base * "ar"
-    end
-    "The $(base)$(rand(suffixes))"
+    # Procedural names start with a Greek letter, so take the first Latin word:
+    # "α CYG-4921 b" gives "Cyg".
+    word = match(r"[A-Za-z]{2,}", planet_name)
+    base = isnothing(word) ? "Xenar" : titlecase(lowercase(word.match))
+    "The $(base)$(rand(rng, suffixes))"
 end
 
-function _random_tech_level()
+function _random_tech_level(rng::AbstractRNG)
     levels = [
         "Stone Age (Hunter-Gatherer)",
         "Bronze/Iron Age (Agricultural)",
@@ -49,14 +32,14 @@ function _random_tech_level()
     ]
     # Weight it towards primitive or early tech, as spacefaring is rare
     weights = [0.3, 0.3, 0.2, 0.1, 0.05, 0.03, 0.02]
-    levels[rand(Categorical(weights ./ sum(weights)))]
+    levels[rand(rng, Categorical(weights ./ sum(weights)))]
 end
 
 """
     is_habitable(planet::Planet)
 
 Checks if a planet is theoretically capable of supporting carbon-based
-life. We define this loosely as surface temperatures between 260 K and 350 K.
+life. We define this loosely as surface temperatures from 250 K to 360 K.
 """
 function is_habitable(planet::Planet)
     t = ustrip(planet.surface_temperature)
@@ -64,27 +47,28 @@ function is_habitable(planet::Planet)
 end
 
 """
-    infer_civilization(star::Star, planet::Planet)
+    infer_civilization(star::Star, planet::Planet; rng=default_rng())
 
-Generate a `Civilization` struct using deterministic heuristics based
-on the planet's physical properties.
-Returns `nothing` if the planet is completely uninhabitable.
+Draw a `Civilization` for the planet. Its physical properties decide most
+attributes; the name and the technology level come from `rng`. Returns `nothing`
+on an uninhabitable planet, except for a 1% chance of a post-biological one.
+`generate_system` stores the result, so reading a system never draws again.
 """
-function infer_civilization(star::Star, planet::Planet)
+function infer_civilization(star::Star, planet::Planet; rng::AbstractRNG=default_rng())
     if !is_habitable(planet)
         # Randomly, tiny chance for extremophiles or post-biological entities
-        if rand() < 0.01
+        if rand(rng) < 0.01
             tech = "Post-Biological / Mechanized"
             arch = "Extreme Environment Endurers"
             belief = "Mathematical Determinism"
             econ = "Post-Scarcity Energy Grid"
             conflict = "Absolute Zero (Hive Mind)"
-            return Civilization(_generate_civ_name(planet.name), tech, arch, belief, econ, conflict)
+            return Civilization(_generate_civ_name(rng, planet.name), tech, arch, belief, econ, conflict)
         end
         return nothing
     end
 
-    tech = _random_tech_level()
+    tech = _random_tech_level(rng)
     
     # Defaults
     arch = "Temperate Agrarian / City-States"
@@ -133,7 +117,7 @@ function infer_civilization(star::Star, planet::Planet)
         conflict = "High (Water Scarcity)"
     end
     
-    Civilization(_generate_civ_name(planet.name), tech, arch, belief, econ, conflict)
+    Civilization(_generate_civ_name(rng, planet.name), tech, arch, belief, econ, conflict)
 end
 
 # ══════════════════════════════════════════════════════════════════════

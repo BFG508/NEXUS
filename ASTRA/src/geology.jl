@@ -20,11 +20,12 @@ end
 const G_CONST = 6.67430e-11u"m^3*kg^-1*s^-2"
 
 """
-    generate_geology(mass::typeof(1.0u"kg"), radius::typeof(1.0u"m"), t_surf::typeof(1.0u"K"))
+    generate_geology(mass::typeof(1.0u"kg"), radius::typeof(1.0u"m"), t_surf::typeof(1.0u"K"); rng=default_rng())
 
-Infers geology and atmosphere from mass, radius, and temperature.
+Infers geology and atmosphere from mass, radius, and temperature. Resource
+richness is drawn from `rng`.
 """
-function generate_geology(mass, radius, t_surf)
+function generate_geology(mass, radius, t_surf; rng::AbstractRNG=default_rng())
     # Surface Gravity g = GM/R²
     g_accel = (G_CONST * mass) / (radius^2)
     g_earth = ustrip(g_accel) / 9.80665
@@ -50,7 +51,7 @@ function generate_geology(mass, radius, t_surf)
     end
     
     # Resource generation
-    rand_val = rand()
+    rand_val = rand(rng)
     if rand_val < 0.15
         res = "Metal-Poor"
     elseif rand_val > 0.85

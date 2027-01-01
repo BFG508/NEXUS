@@ -37,13 +37,36 @@ struct Planet
 end
 
 """
+    Civilization
+
+Immutable structure representing a hypothetical civilization.
+"""
+struct Civilization
+    name::String
+    tech_level::String
+    societal_archetype::String
+    belief_system::String
+    economic_system::String
+    conflict_tendency::String
+end
+
+"""
     System
 
-A star and its orbiting planets.
+A star, its orbiting planets and the civilization of each planet, or `nothing`.
+`System(star, planets)` builds a system without civilizations.
 """
 struct System
     star::Star
     planets::Vector{Planet}
+    civilizations::Vector{Union{Nothing, Civilization}}
+
+    function System(star::Star, planets::Vector{Planet},
+                    civilizations::AbstractVector=fill(nothing, length(planets)))
+        length(civilizations) == length(planets) ||
+            throw(ArgumentError("civilizations must have one entry per planet"))
+        new(star, planets, civilizations)
+    end
 end
 
 # ══════════════════════════════════════════════════════════════════════
@@ -104,16 +127,16 @@ end
 # ══════════════════════════════════════════════════════════════════════
 
 """
-    generate_planet(star::Star, index::Int; in_hz::Bool=false)
+    generate_planet(star::Star, index::Int; in_hz::Bool=false, rng=default_rng())
 
 Generate a single planet orbiting the given star. If `in_hz` is true,
 the planet's orbit is forced into the star's habitable zone.
 """
-function generate_planet(star::Star, index::Int; in_hz::Bool=false)
+function generate_planet(star::Star, index::Int; in_hz::Bool=false, rng::AbstractRNG=default_rng())
     name = "$(star.name) $(Char('b' + index - 1))"
     
     # Mass and radius (Earth-like rocky planets for now)
-    mass_earth_ratio = rand(Uniform(0.1, 5.0))
+    mass_earth_ratio = rand(rng, Uniform(0.1, 5.0))
     mass = mass_earth_ratio * M_EARTH
     
     # Simple mass-radius relation for rocky worlds: R ∝ M^0.27
@@ -122,28 +145,28 @@ function generate_planet(star::Star, index::Int; in_hz::Bool=false)
     
     if in_hz
         hz_inner, hz_opt, hz_outer = habitable_zone_boundaries(star)
-        a_au = rand(Uniform(hz_inner, hz_outer))
+        a_au = rand(rng, Uniform(hz_inner, hz_outer))
     else
         # Random placement between 0.1 and 5.0 AU scaled by star mass
-        a_au = rand(Uniform(0.1, 5.0)) * sqrt(star.mass_solar)
+        a_au = rand(rng, Uniform(0.1, 5.0)) * sqrt(star.mass_solar)
     end
     
     semimajor_axis = a_au * AU
-    eccentricity = rand(Exponential(0.05))
+    eccentricity = rand(rng, Exponential(0.05))
     eccentricity = clamp(eccentricity, 0.0, 0.4) # Keep it stable
     
-    albedo = rand(Uniform(0.15, 0.45))
+    albedo = rand(rng, Uniform(0.15, 0.45))
     
     # Calculate temperatures
     t_eq = equilibrium_temperature(star, semimajor_axis, albedo)
     
     # Greenhouse effect: scale randomly, more for heavier planets
-    greenhouse = rand(Uniform(10.0, 40.0)) * (mass_earth_ratio^0.5) * 1.0u"K"
+    greenhouse = rand(rng, Uniform(10.0, 40.0)) * (mass_earth_ratio^0.5) * 1.0u"K"
     t_surf = t_eq + greenhouse
     
     is_locked = check_tidal_locking(star, semimajor_axis)
     
-    geo = generate_geology(mass, radius, t_surf)
+    geo = generate_geology(mass, radius, t_surf; rng=rng)
     
     Planet(
         name,
@@ -160,18 +183,20 @@ function generate_planet(star::Star, index::Int; in_hz::Bool=false)
 end
 
 """
-    generate_system(star::Star; num_planets::Union{Int, Nothing}=nothing)
+    generate_system(star::Star; num_planets::Union{Int, Nothing}=nothing, rng=default_rng())
 
-Generate a complete planetary system around a star.
+Generate a complete planetary system around a star, with at most 25 planets
+(letters b to z). Equal seeds give equal systems.
 """
-function generate_system(star::Star; num_planets::Union{Int, Nothing}=nothing)
-    n = isnothing(num_planets) ? rand(0:8) : num_planets
+function generate_system(star::Star; num_planets::Union{Int, Nothing}=nothing, rng::AbstractRNG=default_rng())
+    n = isnothing(num_planets) ? rand(rng, 0:8) : num_planets
+    0 <= n <= 25 || throw(ArgumentError("num_planets must be in 0:25. Got: $n"))
     
     planets = Planet[]
     for i in 1:n
         # 20% chance to force a planet into the HZ
-        in_hz = rand() < 0.20
-        push!(planets, generate_planet(star, i; in_hz=in_hz))
+        in_hz = rand(rng) < 0.20
+        push!(planets, generate_planet(star, i; in_hz=in_hz, rng=rng))
     end
     
     # Sort planets by distance from star
@@ -183,7 +208,7 @@ function generate_system(star::Star; num_planets::Union{Int, Nothing}=nothing)
         planets[i] = Planet(new_name, p.mass, p.radius, p.semimajor_axis, p.eccentricity, p.albedo, p.greenhouse_heating, p.surface_temperature, p.is_tidally_locked, p.geology)
     end
     
-    System(star, planets)
+    System(star, planets, [infer_civilization(star, p; rng=rng) for p in planets])
 end
 
 # ══════════════════════════════════════════════════════════════════════
@@ -221,9 +246,8 @@ function system_summary(sys::System)
         push!(lines, "\n  [No planetary bodies detected]")
     else
         push!(lines, "\n  Planetary System ($(length(sys.planets)) bodies):")
-        for p in sys.planets
+        for (p, civ) in zip(sys.planets, sys.civilizations)
             push!(lines, planet_summary(p))
-            civ = infer_civilization(sys.star, p)
             if !isnothing(civ)
                 push!(lines, civilization_summary(civ))
             end

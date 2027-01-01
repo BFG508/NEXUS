@@ -9,7 +9,8 @@ using Unitful
     plot_system(sys::System; filename::String="orbital_map.svg")
 
 Generates a 2D polar plot of the planetary system, including the star,
-the habitable zone (green gradient), and the planets.
+the habitable zone (green band), and the planets. ASTRA does not model where a
+planet is along its orbit, so the angles only spread the markers.
 """
 function plot_system(sys::System; filename::String="orbital_map.svg")
     # Set up the polar plot
@@ -38,8 +39,8 @@ function plot_system(sys::System; filename::String="orbital_map.svg")
     
     for (i, p) in enumerate(sys.planets)
         a_au = ustrip(p.semimajor_axis) / ustrip(AU)
-        # Randomize theta for visual spread
-        p_theta = rand(Uniform(0, 2π))
+        # Golden-angle steps spread the planets and keep the map repeatable
+        p_theta = mod(i * π * (3 - sqrt(5)), 2π)
         
         c = colors[(i % length(colors)) + 1]
         

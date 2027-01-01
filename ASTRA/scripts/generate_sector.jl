@@ -32,12 +32,13 @@ function parse_cli(args)
         end
         i += 1
     end
+    seed >= 0 || throw(ArgumentError("--seed must not be negative"))
     n_stars > 0 || throw(ArgumentError("N_STARS must be greater than zero"))
     return (n_stars=n_stars, seed=seed)
 end
 
 cfg = parse_cli(ARGS)
-Random.seed!(cfg.seed)
+rng = Xoshiro(cfg.seed)
 
 project_dir = normpath(joinpath(@__DIR__, ".."))
 export_dir = joinpath(project_dir, "exports")
@@ -47,7 +48,7 @@ println("\n🌌 ASTRA — Galactic Sector Generator")
 println("═" ^ 50)
 println("Generating $(cfg.n_stars) stellar systems with seed $(cfg.seed)...\n")
 
-systems = [generate_system(generate_star()) for _ in 1:cfg.n_stars]
+systems = [generate_system(generate_star(; rng); rng) for _ in 1:cfg.n_stars]
 
 for (i, sys) in enumerate(systems)
     println("─── System $i ───")

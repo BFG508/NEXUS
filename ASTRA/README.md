@@ -40,6 +40,8 @@ These classifications are procedural inference rules. They should not be interpr
 
 `src/culture_generator.jl` maps generated planetary boundary conditions into speculative civilization attributes used by ASTRA's narrative/system-generation layer and selected NEXUS adapters.
 
+Planets between 250 K and 360 K can hold a civilization. Other planets have a 1% chance of a post-biological one.
+
 The cultural layer is a synthetic inference engine, not an empirical sociology model.
 
 ### Sector generation and visualization
@@ -54,7 +56,7 @@ This separation is deliberate: ASTRA remains independently executable, while ver
 
 ## Reproducibility
 
-Sector generation accepts an explicit seed. For a fixed code/environment state and seed, the command-line generator is intended to produce deterministic stochastic choices.
+Every generator accepts an `rng` keyword. With the same code, dependencies and seed, a system always has the same planets, geology and civilizations. Summaries and maps only read the system and never draw random numbers.
 
 Example:
 
@@ -95,6 +97,7 @@ ASTRA/
 ├── test/
 │   └── runtests.jl               Julia smoke/regression tests
 ├── Project.toml
+├── CHANGELOG.md
 ├── VERSION
 └── README.md
 ```

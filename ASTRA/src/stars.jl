@@ -180,14 +180,14 @@ end
 # ══════════════════════════════════════════════════════════════════════
 
 """
-    _generate_star_name() → String
+    _generate_star_name(rng) → String
 
 Generate a procedural star designation following the format:
     `<Greek-letter prefix> <3-letter constellation code>-<numeric ID>`
 
 Example: `α CYG-4921`
 """
-function _generate_star_name()
+function _generate_star_name(rng::AbstractRNG)
     prefixes = ["α", "β", "γ", "δ", "ε", "ζ", "η", "θ", "ι", "κ",
                  "λ", "μ", "ν", "ξ", "ο", "π", "ρ", "σ", "τ", "υ",
                  "φ", "χ", "ψ", "ω"]
@@ -197,22 +197,22 @@ function _generate_star_name()
                       "ARA", "PAV", "TUC", "PHE", "GRU", "ERI", "COL",
                       "PIC", "VOL", "HOR", "RET", "CAE", "MEN", "OCT"]
 
-    prefix  = rand(prefixes)
-    constel = rand(constellations)
-    id      = rand(1000:9999)
+    prefix  = rand(rng, prefixes)
+    constel = rand(rng, constellations)
+    id      = rand(rng, 1000:9999)
     "$prefix $constel-$id"
 end
 
 
 """
     generate_star(; mass_solar::Union{Float64, Nothing}=nothing,
-                    name::Union{String, Nothing}=nothing) → Star
+                    name::Union{String, Nothing}=nothing,
+                    rng::AbstractRNG=default_rng()) → Star
 
 Generate a physically consistent main-sequence star.
 
-If `mass_solar` is not provided, the mass is drawn from a Salpeter-like
-Initial Mass Function (IMF) approximated as a truncated log-normal
-distribution:
+If `mass_solar` is not provided, the mass is drawn from a truncated
+log-normal distribution:
   • μ = log(0.5)  (peak near 0.5 M☉, consistent with the field star MF)
   • σ = 0.6
   • Truncated to [0.08, 150] M☉
@@ -224,18 +224,19 @@ Kroupa, or Chabrier IMF implementation.
 # Keyword Arguments
 - `mass_solar::Float64` — Override mass in solar masses.
 - `name::String`        — Override the procedural name.
+- `rng::AbstractRNG`    — Source of randomness. Pass a seeded one to repeat a star.
 
 # Returns
 A fully populated `Star` struct with self-consistent physical properties.
 
 # Example
 ```julia
-star = generate_star()                    # Random mass from IMF
+star = generate_star()                    # Random mass
 star = generate_star(mass_solar=1.0)      # Sol-like star
 star = generate_star(name="Proxima")      # Custom name
 ```
 """
-function generate_star(; mass_solar=nothing, name=nothing)
+function generate_star(; mass_solar=nothing, name=nothing, rng::AbstractRNG=default_rng())
 
     # ── Step 1: Determine stellar mass ──────────────────────
     if isnothing(mass_solar)
@@ -243,7 +244,7 @@ function generate_star(; mass_solar=nothing, name=nothing)
         # Peak near 0.5 M☉; this is not a Salpeter/Kroupa/Chabrier IMF.
         raw_dist = LogNormal(log(0.5), 0.6)
         truncated_dist = truncated(raw_dist, 0.08, 150.0)
-        mass_solar = rand(truncated_dist)
+        mass_solar = rand(rng, truncated_dist)
     end
 
     # Validate physical bounds
@@ -263,7 +264,7 @@ function generate_star(; mass_solar=nothing, name=nothing)
     radius_si      = rad_ratio * R_SUN
 
     # ── Step 4: Assemble Star struct ────────────────────────
-    star_name = isnothing(name) ? _generate_star_name() : name
+    star_name = isnothing(name) ? _generate_star_name(rng) : name
 
     Star(
         star_name,
