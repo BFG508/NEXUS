@@ -39,29 +39,35 @@ ui <- fluidPage(
 
       selectInput(
         inputId = "biosphere_filter",
-        label = "Target Biosphere Class:",
+        label = "Thermal class:",
         choices = c(
           "All",
           "Mesophile (Earth-like)",
           "Thermophile",
           "Hyperthermophile",
           "Psychrophile",
-          "Tardigrade (Cryptobiosis)"
+          "Tardigrade (Cryptobiosis)",
+          "Sterile/Inhospitable"
         ),
         selected = "All"
       ),
 
       checkboxInput(
         inputId = "require_biosignature",
-        label = "Require Atmospheric Biosignature",
+        label = "Only planets with a simulated biosignature",
         value = FALSE
       ),
 
       hr(),
 
       helpText(
-        "Data sourced from NASA Exoplanet Archive and processed ",
-        "via G.A.I.A. engines."
+        "Planet data comes from the NASA Exoplanet Archive. ",
+        "The thermal class adds 33 K to the equilibrium temperature, ",
+        "the value for Earth, because the catalog has no surface temperatures."
+      ),
+      helpText(
+        "Atmospheres and biosignatures are simulated from the ESI and the ",
+        "thermal class. They are not observations."
       )
     ),
 

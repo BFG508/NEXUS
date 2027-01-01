@@ -35,13 +35,14 @@ server <- function(input, output, session) {
         Star = star_name,
         "Distance (LY)" = distance_light_years,
         ESI = esi_global,
-        Biosphere = dominant_biosphere_class,
-        Biosignatures = biosignature_type
+        "Thermal class" = dominant_biosphere_class,
+        "Simulated biosignatures" = biosignature_type
       )
 
     datatable(
       display_data,
-      escape = FALSE,
+      # Only the last column holds markup. Catalog names must stay as text.
+      escape = -6,
       options = list(
         pageLength = 10,
         scrollX = TRUE,
@@ -61,6 +62,7 @@ server <- function(input, output, session) {
           "<b>Planet:</b>", planet_name, "<br>",
           "<b>ESI:</b>", esi_global, "<br>",
           "<b>Distance:</b>", distance_light_years, "LY<br>",
+          "<b>Surface estimate:</b>", surface_temp_proxy_k, "K<br>",
           "<b>Class:</b>", dominant_biosphere_class
         )
       )
@@ -98,7 +100,7 @@ server <- function(input, output, session) {
         showlegend = TRUE,
 
         title = list(
-          text = "Exoplanet Distribution: Distance vs. Habitability",
+          text = "Exoplanet distribution: distance and Earth similarity",
           font = list(color = "#66fcf1", size = 18),
           y = 0.96,
           x = 0.5,

@@ -14,11 +14,13 @@ calculate_esi <- function(planet_data) {
   earth_radius <- 1
   earth_mass <- 1
 
-  # Empirical weight exponents for ESI calculation (Schulze-Makuch et al., 2011)
-  weight_radius <- 0.57
-  weight_density <- 1.07
-  weight_esc_vel <- 0.70
-  weight_temp <- 5.58
+  # Published exponents (Schulze-Makuch et al., 2011): each weight is divided by
+  # the number of properties, so the global score is a weighted geometric mean.
+  properties <- 4
+  weight_radius <- 0.57 / properties
+  weight_density <- 1.07 / properties
+  weight_esc_vel <- 0.70 / properties
+  weight_temp <- 5.58 / properties
 
   processed_data <- planet_data %>%
     # Calculate derived planetary physics parameters

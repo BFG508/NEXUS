@@ -4,7 +4,7 @@
 
 GAIA is an exploratory R/Shiny framework for processing exoplanet catalog data, computing habitability/biology/chemistry proxies, and presenting the resulting state through an interactive dashboard. Scientific calculations are separated into modular R files while the Shiny application provides the visualization and interaction layer.
 
-The project is intended for astrobiology exploration and software experimentation. Several outputs are deliberately simplified proxies: GAIA does not claim that its ESI-inspired metric, extremophile classes, simulated atmospheres, biosignature flags, or Drake-equation scenarios are observational detections or validated predictions of life.
+The project is intended for astrobiology exploration and software experimentation. Several outputs are deliberately simplified proxies: GAIA does not claim that its Earth Similarity Index, extremophile classes, simulated atmospheres, biosignature flags, or Drake-equation scenarios are observational detections or validated predictions of life.
 
 ## Core capabilities
 
@@ -16,13 +16,15 @@ The project is intended for astrobiology exploration and software experimentatio
 
 ### Earth-similarity proxy
 
-`R/astrobiology_models.R` computes an ESI-inspired score from radius, inferred density, escape velocity, and equilibrium temperature. Because the input field is equilibrium temperature, the Earth reference used by the current implementation is 255 K rather than a 288 K surface-temperature reference.
+`R/astrobiology_models.R` computes the Earth Similarity Index of Schulze-Makuch et al. (2011) from radius, inferred density, escape velocity, and equilibrium temperature. Because the input field is equilibrium temperature, the Earth reference used by the current implementation is 255 K instead of the 288 K surface temperature of the paper. Each weight is divided by the four properties, as published. Mars gives 0.70 when its temperature ratio is the published one.
 
 The returned `esi_global` is a modelling proxy for comparative exploration, not an observational habitability probability.
 
 ### Extremophile viability classification
 
-`R/biology_models.R` compares equilibrium temperature against the project's extremophile-limit table and assigns a thermal biosphere class such as psychrophile, mesophile, thermophile, or hyperthermophile.
+`R/biology_models.R` adds 33 K to the equilibrium temperature, compares the result with the project's extremophile-limit table and assigns a thermal biosphere class such as psychrophile, mesophile, thermophile, or hyperthermophile.
+
+The 33 K are the greenhouse effect of Earth. They are an assumption for every other planet, because the catalog has no surface temperatures. Change them with `greenhouse_offset_k`.
 
 The classification uses temperature bounds and does not model pressure, solvent chemistry, radiation, geochemical energy sources, atmospheric retention, or evolutionary accessibility.
 
@@ -80,7 +82,7 @@ GAIA/
 │   ├── server.R                   Shiny server logic
 │   └── ui.R                       Shiny UI
 ├── R/
-│   ├── astrobiology_models.R      ESI-inspired calculations
+│   ├── astrobiology_models.R      Earth Similarity Index
 │   ├── biology_models.R           Thermal viability classes
 │   ├── chemistry_models.R         Atmosphere/biosignature proxies
 │   └── drake_equation.R           Drake-equation model
@@ -94,6 +96,7 @@ GAIA/
 │   ├── testthat.R
 │   └── testthat/test-models.R
 ├── renv.lock
+├── CHANGELOG.md
 ├── VERSION
 └── README.md
 ```
@@ -145,8 +148,8 @@ A successful fixture/CI run verifies software behavior for the tested cases; it 
 
 ## Important modeling assumptions
 
-- The ESI-inspired calculation uses equilibrium temperature consistently with an Earth equilibrium-temperature reference of 255 K.
-- Thermal viability is based on a compact extremophile-temperature table and does not represent a full biological survivability model.
+- The ESI calculation uses equilibrium temperature consistently with an Earth equilibrium-temperature reference of 255 K.
+- Thermal viability assumes the greenhouse effect of Earth on every planet. It is based on a compact extremophile-temperature table and does not represent a full biological survivability model.
 - Simulated atmospheres are heuristic scenario outputs, not spectroscopic retrievals.
 - Biosignature detection operates on simulated gas co-occurrence and therefore is not evidence of biological activity.
 - Drake-equation parameters are user/scenario assumptions with large epistemic uncertainty.
