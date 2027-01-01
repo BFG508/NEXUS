@@ -36,7 +36,7 @@ The notebook uses NumPy and Matplotlib to construct polar and Cartesian cuts and
 
 BEAM owns the reusable ideal-array calculations in `beam/`. The standalone release contains no cross-project adapters. Repository-level code under `../integration/` converts `nexus.tactical_state.v1` into BEAM steering evaluations and exports `nexus.communication_state.v1` for downstream trajectory constraints.
 
-The adapter calls BEAM's actual `beam.array` functions; it does not reproduce a BEAM-like proxy in another project.
+The adapter calls `python -m beam`, so it uses the array model of BEAM and not a copy of it.
 
 ## Reproducibility
 
@@ -76,15 +76,18 @@ The principal numerical/visual dependencies are NumPy and Matplotlib. Developmen
 BEAM/
 ├── beam/
 │   ├── __init__.py
+│   ├── __main__.py                JSON command line
 │   └── array.py                   Reusable array-factor core
 ├── tests/
 │   ├── conftest.py
-│   └── test_array.py
+│   ├── test_array.py
+│   └── test_cli.py
 ├── BEAM.ipynb                     Visual demonstration notebook
 ├── requirements.txt
 ├── requirements-dev.txt
 ├── setup_unix.sh
 ├── setup_windows.ps1
+├── CHANGELOG.md
 ├── VERSION
 └── README.md
 ```
@@ -103,7 +106,13 @@ Or import the reusable array functionality from Python:
 from beam.array import array_factor
 ```
 
-Integration scripts are run independently after their required producer data has been generated.
+Other programs can ask for gains without importing the package. `python -m beam` reads one JSON request and writes one JSON answer. Angles are in degrees from the array axis:
+
+```bash
+echo '{"frequency_hz": 1e9, "cases": [{"target_deg": 75, "realized_angle_deg": 78}]}' | python -m beam
+```
+
+Each gain is the normalized array factor, from 0 to 1. An invalid request exits with 1.
 
 ## Tests and CI
 
@@ -120,6 +129,4 @@ pytest -q
 
 - The tested numerical core represents an ideal uniformly weighted linear-array factor.
 - Mutual coupling, finite-conductor effects, radome/platform scattering, detailed impedance matching, polarization mismatch, channel propagation, and a complete RF link budget are outside the current core model.
-- The GAIA integration is an exploratory detectability proxy, not a validated radio-astronomy sensitivity model.
-- SPARTAN steering results depend on the adapter's pointing-error assumptions in addition to the ideal array factor.
-- SCALE jamming integration applies a compatibility profile to an idealized model and is not an electronic-warfare qualification analysis.
+- Results for other NEXUS projects also depend on the pointing errors that the integration layer supplies.
