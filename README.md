@@ -12,21 +12,21 @@ The repository is intended for model development, reproducible experimentation, 
 
 | Project | Domain | Primary language | Current version |
 |---|---|---|---:|
-| **AEGIS** | Reliability, availability, fault trees, Markov analysis, and survivability | Rust | 0.1.0 |
-| **ASTRA** | Procedural stellar systems, planets, geology proxies, and civilization initial conditions | Julia | 0.1.0 |
-| **ATLAS** | Layered visualization and exploration of NEXUS run artifacts and telemetry | Swift | 0.1.0 |
-| **BEAM** | Idealized phased-array steering and array-factor analysis | Python | 0.1.0 |
-| **EDEN** | Ethical/cultural/biological agent dynamics and evolutionary-game experiments | Julia | 0.3.0 |
+| **AEGIS** | Reliability, availability, fault trees, Markov analysis, and survivability | Rust | 0.1.1 |
+| **ASTRA** | Procedural stellar systems, planets, geology proxies, and civilization initial conditions | Julia | 0.1.1 |
+| **ATLAS** | Layered visualization and exploration of NEXUS run artifacts and telemetry | Swift | 0.1.1 |
+| **BEAM** | Idealized phased-array steering and array-factor analysis | Python | 0.1.1 |
+| **EDEN** | Ethical/cultural/biological agent dynamics and evolutionary-game experiments | Julia | 0.3.1 |
 | **ETHOS** | Reproducible diachronic semantic and conceptual analysis of text corpora | Julia | 1.1.0 |
-| **GAIA** | Exoplanet habitability and astrobiology exploration | R / Shiny | 0.1.0 |
-| **HERMES** | Heterogeneous DAG orchestration, process execution, provenance, and artifacts | Go | 0.1.0 |
-| **LEVI** | Lambert transfers, propagation, and orbital-mechanics studies | MATLAB | 0.1.0 |
-| **SCALE** | Dice parsing, stochastic state transitions, entropy fusion, and PI compensation | Scala | 0.1.0 |
-| **SPARTAN** | Tactical aerospace asset state and indexed persistence | COBOL / Python | 0.1.0 |
+| **GAIA** | Exoplanet habitability and astrobiology exploration | R / Shiny | 0.1.1 |
+| **HERMES** | Heterogeneous DAG orchestration, process execution, provenance, and artifacts | Go | 0.1.1 |
+| **LEVI** | Lambert transfers, propagation, and orbital-mechanics studies | MATLAB | 0.1.1 |
+| **SCALE** | Dice parsing, stochastic state transitions, entropy fusion, and PI compensation | Scala | 0.1.1 |
+| **SPARTAN** | Tactical aerospace asset state and indexed persistence | COBOL / Python | 0.1.1 |
 
 Each project has its own `README.md` describing implemented capabilities, native requirements, usage, tests, reproducibility, and modelling limitations.
 
-HERMES, AEGIS, and ATLAS are now implemented at **v0.1.0**. HERMES provides reproducible heterogeneous orchestration, AEGIS provides reliability, availability, fault-tree, Markov, and Monte Carlo survivability analysis, and ATLAS provides offline validation, inspection, timeline reconstruction, artifact verification, run discovery, and a macOS SwiftUI client for HERMES run records.
+HERMES provides reproducible heterogeneous orchestration, AEGIS provides reliability, availability, fault-tree, Markov, and Monte Carlo survivability analysis, and ATLAS provides offline validation, inspection, timeline reconstruction, artifact verification, run discovery, and a macOS SwiftUI client for HERMES run records.
 
 ## Integration architecture
 
@@ -79,8 +79,9 @@ integration/
 ├── contracts/      Versioned JSON Schema interfaces
 ├── fixtures/       Deterministic integration fixtures
 ├── policies/       Explicit cross-domain scenario mappings
-├── tests/          End-to-end contract tests
-└── nexus_contracts.py
+├── scenarios/      HERMES orchestration scenarios
+├── src/            Adapters and contract validation (Rust)
+└── tests/          End-to-end contract tests
 ```
 
 See `docs/ARCHITECTURE.md` and `integration/README.md` for the interface rules.
@@ -123,7 +124,7 @@ repository workflows
 NEXUS-only adapters
 ```
 
-`scripts/build_release_assets.py` builds the current isolated archive for each project under `_release_assets/built/PROJECT/`; only that project's current version is retained. `scripts/check_release_isolation.py` verifies that integration code has not leaked into them. Preserved historical archives live separately under `_release_assets/historical/PROJECT/`.
+`nexus-tools package` (in `scripts/`) builds the current isolated archive for each project under `_release_assets/built/PROJECT/`; only that project's current version is retained. `nexus-tools check-isolation` verifies that integration code has not leaked into them. Preserved historical archives live separately under `_release_assets/historical/PROJECT/`.
 
 The canonical public history is now immutable. New GitHub releases are published append-only with `scripts/publish_github_releases.sh`, which creates an isolated synthetic tag commit containing only the selected standalone project. This keeps both the attached ZIP and GitHub's automatic **Source code (zip/tar.gz)** archives project-only.
 
@@ -164,19 +165,29 @@ NEXUS/
 │   ├── contracts/
 │   ├── fixtures/
 │   ├── policies/
+│   ├── scenarios/
+│   ├── src/                    Adapters and contract validation (Rust)
 │   └── tests/
 ├── docs/
 │   ├── ARCHITECTURE.md
-│   └── RELEASES.md
+│   ├── CI_CHECKS.md
+│   ├── RELEASES.md
+│   └── ROADMAP_1_0.md
 ├── scripts/
-│   ├── build_release_assets.py
-│   ├── check_release_isolation.py
+│   ├── src/                    Structure, release and compatibility checks (Rust)
+│   ├── tests/
 │   ├── publish_github_releases.sh
-│   ├── replace_github_releases.sh
-│   └── repo_preflight.py
+│   └── replace_github_releases.sh
+├── submodules/
+│   └── skills/                 Writing and interface guides for AI assistants
+├── AI.md                       Shared rules for AI assistants
+├── AGENTS.md                   Entry points that lead to AI.md
+├── CLAUDE.md
+├── GEMINI.md
 ├── CONTRIBUTING.md
 ├── LICENSE
 ├── .gitignore
+├── .gitmodules
 └── README.md
 ```
 
@@ -228,13 +239,13 @@ From MATLAB:
 run('LEVI/run_demo.m')
 ```
 
-Run the central Python integration tests with:
+Run the central integration tests with:
 
 ```bash
-python -m pytest -q integration/tests
+cargo test --manifest-path integration/Cargo.toml
 ```
 
-HERMES v0.1.0 also has a repository-level orchestration smoke scenario that exercises SCALE → SPARTAN → BEAM, an explicit-policy AEGIS v0.1.0 reliability analysis, and LEVI-request generation:
+HERMES also has a repository-level orchestration smoke scenario that exercises SCALE → SPARTAN → BEAM, an explicit-policy AEGIS reliability analysis, and LEVI-request generation:
 
 ```bash
 (cd HERMES && go run ./cmd/hermes run --runs-dir /tmp/nexus-hermes --run-id smoke ../integration/scenarios/hermes_v0.1_smoke.yaml)
@@ -242,7 +253,7 @@ HERMES v0.1.0 also has a repository-level orchestration smoke scenario that exer
 
 The scenario lives under `integration/`; no NEXUS-specific adapter is packaged inside the standalone HERMES release.
 
-ATLAS v0.1.0 consumes the HERMES v0.1.0 `hermes.run_manifest.v1` record directly as a provenance/platform contract. It can validate and inspect any compatible run directory without importing NEXUS project logic:
+ATLAS consumes the HERMES `hermes.run_manifest.v1` record directly as a provenance/platform contract. It can validate and inspect any compatible run directory without importing NEXUS project logic:
 
 ```bash
 swift run --package-path ATLAS atlas validate /path/to/hermes-run
@@ -276,7 +287,7 @@ Project-specific workflows exercise the native runtime, while integration and re
 The repository preflight checks project versions, documentation structure, JSON syntax, global license/ignore policy, nested Git metadata, and release-boundary rules:
 
 ```bash
-python scripts/repo_preflight.py
+cargo run --quiet --manifest-path scripts/Cargo.toml -- preflight
 ```
 
 A green repository/integration workflow does not replace each project's scientific or numerical validation suite.
@@ -300,16 +311,21 @@ ethos-v0.2.0
 ethos-v1.0.0
 eden-v0.3.0
 ethos-v1.1.0
+hermes-v0.1.0
+aegis-v0.1.0
+atlas-v0.1.0
 ```
+
+The later releases, with their dates, are in `docs/RELEASES.md`.
 
 Build and validate all standalone release assets with:
 
 ```bash
-python scripts/build_release_assets.py all
-python scripts/check_release_isolation.py
+cargo run --quiet --manifest-path scripts/Cargo.toml -- package all
+cargo run --quiet --manifest-path scripts/Cargo.toml -- check-isolation
 ```
 
-The 14 releases listed above are protected historical/public records and are no longer replaced. See `docs/RELEASES.md` before publishing any new release.
+Published releases are protected historical/public records and are no longer replaced. See `docs/RELEASES.md` before publishing any new release.
 
 ## Important modelling assumptions
 

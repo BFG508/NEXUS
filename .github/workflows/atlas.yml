@@ -10,9 +10,12 @@ on:
       - 'ATLAS/**'
       - '.github/workflows/atlas.yml'
 
+permissions:
+  contents: read
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     container: swift:6.0.3
     steps:
       - uses: actions/checkout@v7

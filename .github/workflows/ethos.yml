@@ -4,9 +4,12 @@ on:
     paths: ['ETHOS/**', '.github/workflows/ethos.yml']
   pull_request:
     paths: ['ETHOS/**', '.github/workflows/ethos.yml']
+permissions:
+  contents: read
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
       - uses: julia-actions/setup-julia@v2

@@ -4,9 +4,12 @@ on:
     paths: ['ASTRA/**', '.github/workflows/astra.yml']
   pull_request:
     paths: ['ASTRA/**', '.github/workflows/astra.yml']
+permissions:
+  contents: read
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     env:
       GKSwstype: '100'
     steps:

@@ -1,38 +1,17 @@
 name: NEXUS Repository CI
-on:
-  push:
-    paths:
-      - 'README.md'
-      - 'LICENSE'
-      - '.gitignore'
-      - '.gitattributes'
-      - 'docs/**'
-      - 'integration/**'
-      - 'scripts/**'
-      - '.github/workflows/**'
-      - '*/README.md'
-      - '*/LICENSE'
-      - '*/VERSION'
-  pull_request:
-    paths:
-      - 'README.md'
-      - 'LICENSE'
-      - '.gitignore'
-      - '.gitattributes'
-      - 'docs/**'
-      - 'integration/**'
-      - 'scripts/**'
-      - '.github/workflows/**'
-      - '*/README.md'
-      - '*/LICENSE'
-      - '*/VERSION'
+on: [push, pull_request]
+permissions:
+  contents: read
 jobs:
   preflight:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: dtolnay/rust-toolchain@stable
         with:
-          python-version: '3.13'
-      - run: python scripts/repo_preflight.py
-      - run: python -m unittest discover -s scripts/tests -v
+          components: rustfmt, clippy
+      - run: cargo fmt --manifest-path scripts/Cargo.toml -- --check
+      - run: cargo clippy --locked --manifest-path scripts/Cargo.toml --all-targets -- -D warnings
+      - run: cargo test --locked --manifest-path scripts/Cargo.toml
+      - run: cargo run --locked --quiet --manifest-path scripts/Cargo.toml -- preflight

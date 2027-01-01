@@ -2,7 +2,11 @@
 
 NEXUS is intentionally multi-language. Changes should stay inside the owning project unless they modify a documented cross-project interface or repository-wide policy.
 
-Before proposing a change, run the project's local tests where the runtime is available. GitHub Actions provides the authoritative clean-environment check for Julia, Python, R, MATLAB, Scala, and GnuCOBOL.
+Before preparing a commit or push, inspect the affected GitHub workflow definitions and recent relevant run failures, then run the affected native and integration checks locally with matching setup and inputs. Follow `docs/CI_CHECKS.md`; do not use a push as the first test or count a skipped/mocked/syntax-only check as native execution. GitHub Actions provides the independent clean-environment verification after an authorized push.
+
+AI assistants follow `AI.md`. Its skills are optional Git submodules under `submodules/skills/`, and no project needs them to build, test or release.
+
+The stabilization plan for all projects and their integrations is `docs/ROADMAP_1_0.md`. Documentation-only changes need appropriate consistency and format checks, rather than every native runtime.
 
 Do not commit local environments, generated simulation outputs, downloaded large datasets, compiled binaries, or `_release_assets/` / `_local_assets/`.
 

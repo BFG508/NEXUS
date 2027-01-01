@@ -7,9 +7,8 @@
 # Examples:
 #   bash scripts/publish_github_releases.sh --execute AEGIS
 #   bash scripts/publish_github_releases.sh --execute \
-#     HERMES@2026-09-09T12:00:00Z \
-#     AEGIS@2026-09-10T12:00:00Z \
-#     ATLAS@2026-09-11T12:00:00Z
+#     BEAM@2026-09-12T12:00:00Z \
+#     LEVI@2026-09-13T12:00:00Z
 #
 # Existing releases are immutable: if a GitHub release already exists, it is
 # skipped; if only its remote tag exists, publication stops rather than deleting
@@ -36,7 +35,14 @@ PROTECTED_TAGS=(
   spartan-v0.1.0
   levi-v0.1.0
   beam-v0.1.0
+  hermes-v0.1.0
+  aegis-v0.1.0
+  atlas-v0.1.0
 )
+
+tools() {
+  cargo run --locked --quiet --manifest-path "$ROOT/scripts/Cargo.toml" -- "$@"
+}
 
 usage() {
   cat <<'EOF'
@@ -163,10 +169,10 @@ for spec in "$@"; do
   fi
 
   echo "== Building $project v$version =="
-  python3 scripts/build_release_assets.py "$project"
+  tools package "$project"
   asset="$ROOT/_release_assets/built/${project}/${project}-v${version}.zip"
   [[ -f "$asset" ]] || { echo "ERROR: missing $asset"; exit 1; }
-  python3 scripts/check_release_isolation.py "$asset"
+  tools check-isolation "$asset"
 
   echo "== Publishing NEW release $tag =="
   commit="$(create_isolated_commit "$asset" "$tag" "$sort_date")"

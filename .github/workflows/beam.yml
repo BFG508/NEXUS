@@ -4,9 +4,12 @@ on:
     paths: ['BEAM/**', '.github/workflows/beam.yml']
   pull_request:
     paths: ['BEAM/**', '.github/workflows/beam.yml']
+permissions:
+  contents: read
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7

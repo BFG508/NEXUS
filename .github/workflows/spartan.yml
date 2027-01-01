@@ -4,9 +4,12 @@ on:
     paths: ['SPARTAN/**', '.github/workflows/spartan.yml']
   pull_request:
     paths: ['SPARTAN/**', '.github/workflows/spartan.yml']
+permissions:
+  contents: read
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7

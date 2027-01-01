@@ -1,39 +1,92 @@
-# NEXUS monorepo ignore rules
+# NEXUS monorepo ignore rules. This is the only .gitignore of the repository.
 # Source code, documentation, figures used by documentation, small fixtures,
-# configuration, and reproducibility metadata should remain versioned.
+# configuration and reproducibility metadata stay versioned.
 
-# Local / release-only assets
-_release_assets/
-_local_assets/
+# Local and release-only assets, with the locally built archives
+/_release_assets/
+/_local_assets/
 
-# Local agent, assistant and cloud state (at any directory depth)
-.awx/
+# Environment, credentials and keys
+.env
+.env.*
+!.env.example
 .aws/
+.azure/
+.gcloud/
+.kube/
+.ssh/
+/secrets/
+.netrc
+.npmrc
+.pypirc
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Coding assistants. AI.md, AGENTS.md, CLAUDE.md and GEMINI.md are tracked,
+# and the shared skills live in submodules/skills/.
 .agent/
 .agents/
 .agentws/
-.codex/
+.aider*
+.antigravity/
+.awx/
 .claude/
-.cursor/
-.gemini/
-.windsurf/
-.opencode/
+.cline/
+.codeium/
+.codex/
 .continue/
+.copilot/
+.cursor/
+.cursorignore
+.cursorrules
+.gemini/
+.github/modernize/
+.kiro/
+.opencode/
+.roo/
+.unslop-anything/
+.windsurf/
+.mcp.json
+CLAUDE.local.md
 
-# OS / editors
-.DS_Store
-Thumbs.db
-.vscode/
+# Editors and operating systems
+.fleet/
 .idea/
+.vs/
+.vscode/
+.zed/
+*.code-workspace
 *.swp
+*.swo
 *~
+.DS_Store
+.directory
+.Trash-*/
+Thumbs.db
+desktop.ini
+
+# Logs, temporary files and coverage
+*.log
+*.tmp
+*.bak
+*.orig
+*.rej
+.cache/
+.coverage
+.coverage.*
+coverage/
+htmlcov/
 
 # Python
 __pycache__/
 *.py[cod]
+*.egg-info/
+.hypothesis/
+.mypy_cache/
 .pytest_cache/
-.coverage
-htmlcov/
+.ruff_cache/
 .venv/
 venv/
 **/.ipynb_checkpoints/
@@ -42,93 +95,91 @@ venv/
 Manifest.toml
 .julia/
 *.ji
-*.so
-*.dylib
-*.dll
+*.jl.cov
+*.jl.*.cov
+*.jl.mem
 
 # R
 .Rhistory
 .RData
 .Ruserdata
 .Rproj.user/
-renv/library/
-renv/staging/
+GAIA/renv/cellar/
+GAIA/renv/library/
+GAIA/renv/local/
+GAIA/renv/lock/
+GAIA/renv/python/
+GAIA/renv/sandbox/
+GAIA/renv/staging/
 
-# JVM / Scala
-.bsp/
+# JVM and Scala. target/ also covers Rust.
 .bloop/
+.bsp/
 .metals/
 .scala-build/
 target/
-project/target/
 *.class
+hs_err_pid*
 SCALE/*.txt
-SCALE/*.log
+
+# Rust
+*.rs.bk
+
+# Go
+HERMES/hermes
+HERMES/bin/
+.hermes/
+
+# Swift and Xcode
+.build/
+.swiftpm/
+DerivedData/
+xcuserdata/
+*.xcuserstate
 
 # MATLAB
 *.asv
+*.autosave
 *.m~
 *.mat
-slprj/
+*.mex*
+*.slxc
 codegen/
+slprj/
 
-# COBOL / native binaries
+# COBOL and native binaries
 *.o
 *.obj
+*.a
+*.so
+*.dylib
+*.dll
 *.exe
 *.out
 SPARTAN/spartan_core
 SPARTAN/spartan_audit_tool
 SPARTAN/spartan_import_tool
 SPARTAN/spartan_snapshot_tool
+
+# SPARTAN runtime data
 SPARTAN/spartan_tactical.dat*
-
-# Generated results / exports
-**/exports/
-**/results/*
-!**/results/.gitkeep
-
-# BEAM generated integration products
-BEAM/integrations/steering_schedule.json
-BEAM/integrations/jamming_profile.json
-BEAM/integrations/seti_report.json
-
-# GAIA downloaded/generated data and integration products
-GAIA/data/raw/nasa_exoplanets.csv
-GAIA/data/raw/astra_payload.csv
-GAIA/data/raw/drake_monte_carlo.csv
-GAIA/integrations/*.csv
-
-# LEVI generated integration products
-LEVI/integrations/*.csv
-LEVI/integrations/*.json
-
-# SCALE generated integration products
-SCALE/integrations/*.json
-SCALE/integrations/*.csv
-
-# SPARTAN generated runtime data and integration products
 SPARTAN/spartan_init.txt
 SPARTAN/spartan_import.txt
 SPARTAN/spartan_snapshot.txt
 SPARTAN/spartan_audit_report.txt
-SPARTAN/integrations/*.json
 
-# Locally built release archives
-_release_assets/built/
-GAIA/renv/local/
-GAIA/renv/cellar/
-GAIA/renv/lock/
-GAIA/renv/python/
-GAIA/renv/sandbox/
+# GAIA downloaded data
+GAIA/data/raw/nasa_exoplanets.csv
+GAIA/data/raw/astra_payload.csv
+GAIA/data/raw/drake_monte_carlo.csv
 
-# Go
-HERMES/hermes
-.hermes/
-
-# Swift / Xcode
-.build/
-.swiftpm/
-DerivedData/
-xcuserdata/
-*.xcuserstate
+# Generated results and integration products
+**/exports/
+**/results/*
+!**/results/.gitkeep
+/integration/generated/
+BEAM/integrations/
+GAIA/integrations/
+LEVI/integrations/
+SCALE/integrations/
+SPARTAN/integrations/

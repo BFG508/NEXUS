@@ -1,15 +1,26 @@
 # Repository maintenance tools
 
-These tools belong to the NEXUS repository and its CI. They are not included in standalone project releases.
+These tools belong to the NEXUS repository and its CI. They are not included in standalone project releases. They need stable Rust 1.80 or later and Git.
 
-| File | Purpose | Used by |
+Run a command from the repository root:
+
+```bash
+cargo run --quiet --manifest-path scripts/Cargo.toml -- COMMAND
+```
+
+| Command | Purpose | Used by |
 |---|---|---|
-| `build_release_assets.py` | Build isolated project ZIPs and select preserved historical assets. | Publisher and integration CI. |
-| `check_release_isolation.py` | Reject integration code, Git metadata and local assistant/cloud state in release ZIPs. | Publisher and integration CI. |
-| `publish_github_releases.sh` | Publish new isolated releases with explicit commit/tag dates, preserving existing history. | Maintainers; see `docs/RELEASES.md`. |
-| `replace_github_releases.sh` | Refuse the retired destructive publication command and direct users to the current publisher. | Compatibility guard for old commands. |
-| `repo_preflight.py` | Check repository structure, versions, JSON and project boundaries. | Repository and integration CI. |
-| `check_hermes_atlas.py` | Exercise successful/failed runs and malformed manifests using real HERMES and ATLAS executables on Linux. | Integration CI. |
-| `tests/test_release_assets.py` | Regression tests for current/historical packaging and local-state exclusions. | Repository CI. |
+| `preflight` | Check the structure: required files, versions, changelogs, JSON, schemas, submodules and project boundaries. | Repository CI. |
+| `package PROJECT` or `package all` | Build isolated release ZIPs in `_release_assets/built/` from the files that Git tracks. | Publisher and integration CI. |
+| `package PROJECT --historical VERSION` | Print the path of a preserved EDEN or ETHOS ZIP. It builds nothing. | Maintainers. |
+| `check-isolation [ZIP ...]` | Reject integration code, Git metadata and local assistant or cloud state in release ZIPs. | Publisher and integration CI. |
+| `check-hermes-atlas --hermes PATH --atlas PATH` | Run both executables together: a successful run, a failed one and a malformed manifest. | Integration CI. |
 
-Keep this directory versioned: removing it would break CI and the documented release process. Generated ZIPs and local runtime/assistant/cloud directories are excluded separately by the root `.gitignore` and release packager.
+| Script | Purpose |
+|---|---|
+| `publish_github_releases.sh` | Publish new isolated releases with explicit commit and tag dates. See `docs/RELEASES.md`. |
+| `replace_github_releases.sh` | Refuse the retired destructive command and point to the publisher. |
+
+A release needs its files in Git. The packager ignores untracked files, and it stops if a dataset is still a Git LFS pointer.
+
+Test the tools with `cargo test --manifest-path scripts/Cargo.toml`.

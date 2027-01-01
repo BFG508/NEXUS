@@ -4,9 +4,12 @@ on:
     paths: ['EDEN/**', '.github/workflows/eden.yml']
   pull_request:
     paths: ['EDEN/**', '.github/workflows/eden.yml']
+permissions:
+  contents: read
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     env:
       GKSwstype: '100'
       JULIA_PKG_PRECOMPILE_AUTO: '0'
