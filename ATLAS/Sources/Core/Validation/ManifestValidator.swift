@@ -87,6 +87,27 @@ public enum ManifestValidator {
                 error("steps[\(index)].depends_on", "unknown dependency \(dependency)")
             }
         }
+        let statuses = Dictionary(manifest.steps.map { ($0.name, $0.status) }, uniquingKeysWith: { first, _ in first })
+        for (index, step) in manifest.steps.enumerated() {
+            let base = "steps[\(index)]"
+            if step.status == .blocked && (step.startedAt != nil || step.exitCode != nil) {
+                error("\(base).status", "blocked step must not have run")
+            }
+            if step.status == .succeeded {
+                for dependency in step.dependsOn where statuses[dependency] != nil && statuses[dependency] != .succeeded {
+                    error("\(base).status", "succeeded step depends on \(dependency), which did not succeed")
+                }
+            }
+            if manifest.status.isTerminal && !step.status.isTerminal {
+                error("\(base).status", "finished run still has a \(step.status.rawValue) step")
+            }
+        }
+        if manifest.status == .succeeded && manifest.steps.contains(where: { $0.status == .failed || $0.status == .blocked }) {
+            error("status", "succeeded run contains steps that did not succeed")
+        }
+        if manifest.status == .failed && !manifest.steps.isEmpty && manifest.steps.allSatisfy({ $0.status == .succeeded }) {
+            error("status", "failed run contains only succeeded steps")
+        }
         if hasCycle(manifest.steps) {
             error("steps", "dependency graph contains a cycle")
         }

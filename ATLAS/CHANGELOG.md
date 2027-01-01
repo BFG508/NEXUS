@@ -2,6 +2,15 @@
 
 All notable changes to ATLAS are documented here.
 
+## [0.1.1] - 2026-09-21
+
+### Fixed
+
+- Artifacts and telemetry come from the run that is being inspected. A copied run used to be checked against the files of the original one.
+- A run with failed or blocked steps cannot be reported as succeeded, and the other way round.
+- `discover` reports the runs that it cannot read and exits with 1. It used to skip them silently.
+- Telemetry events with the same timestamp keep the order of the file.
+
 ## [0.1.0] - 2026-09-11
 
 ### Added

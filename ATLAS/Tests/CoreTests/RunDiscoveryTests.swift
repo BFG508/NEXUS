@@ -22,6 +22,11 @@ final class RunDiscoveryTests: XCTestCase {
             try encodeManifest(manifest).write(to: dir.appendingPathComponent("manifest.json"))
         }
 
+        let broken = root.appendingPathComponent("broken")
+        try FileManager.default.createDirectory(at: broken, withIntermediateDirectories: true)
+        try Data("{".utf8).write(to: broken.appendingPathComponent("manifest.json"))
+        XCTAssertEqual(try RunDiscovery.scan(root).unreadable.map(\.directory.lastPathComponent), ["broken"])
+
         let runs = try RunDiscovery.discover(in: root)
         XCTAssertEqual(runs.map { $0.manifest.runID }, ["new", "old"])
     }

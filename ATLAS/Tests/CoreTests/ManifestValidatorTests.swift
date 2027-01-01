@@ -48,6 +48,39 @@ final class ManifestValidatorTests: XCTestCase {
         XCTAssertTrue(ManifestValidator.validate(fixtureManifest(status: .failed, steps: [step])).isValid)
     }
 
+    func testRunStatusMustAgreeWithSteps() {
+        func step(_ name: String, _ status: RunStatus, dependsOn: [String] = []) -> StepRecord {
+            let ran = status == .succeeded || status == .failed
+            return StepRecord(
+                name: name, status: status, dependsOn: dependsOn,
+                startedAt: ran ? Date(timeIntervalSince1970: 1_001) : nil,
+                finishedAt: ran ? Date(timeIntervalSince1970: 1_002) : nil,
+                exitCode: ran ? (status == .succeeded ? 0 : 1) : nil
+            )
+        }
+        func messages(_ status: RunStatus, _ steps: [StepRecord]) -> String {
+            ManifestValidator.validate(fixtureManifest(status: status, steps: steps))
+                .errors.map(\.message).joined(separator: "; ")
+        }
+        XCTAssertTrue(messages(.succeeded, [step("a", .failed)]).contains("did not succeed"))
+        XCTAssertTrue(messages(.succeeded, [step("a", .pending)]).contains("pending step"))
+        XCTAssertTrue(messages(.failed, [step("a", .succeeded)]).contains("only succeeded steps"))
+        XCTAssertTrue(
+            messages(.failed, [step("a", .failed), step("b", .succeeded, dependsOn: ["a"])]).contains("depends on a")
+        )
+        XCTAssertEqual(
+            messages(.failed, [step("a", .failed), step("b", .blocked, dependsOn: ["a"]), step("c", .succeeded)]), ""
+        )
+        XCTAssertEqual(messages(.running, [step("a", .succeeded), step("b", .pending)]), "")
+    }
+
+    func testVersionMatchesTheVersionFile() throws {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let text = try String(contentsOf: root.appendingPathComponent("VERSION"), encoding: .utf8)
+        XCTAssertEqual(text.trimmingCharacters(in: .whitespacesAndNewlines), ATLASCore.version)
+    }
+
     func testFailedStepStillRequiresTiming() {
         let step = StepRecord(name: "prepare", status: .failed, error: "preparation failed")
         let report = ManifestValidator.validate(fixtureManifest(status: .failed, steps: [step]))

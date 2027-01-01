@@ -22,33 +22,59 @@ public struct ArtifactVerification: Sendable, Identifiable {
 
 public enum ArtifactVerifier {
     public static func verifyAll(in run: LoadedRun) -> [ArtifactVerification] {
-        run.manifest.steps.flatMap { step in
-            step.artifacts.map { verify($0, step: step.name, runDirectory: run.runDirectory) }
+        // HERMES writes the telemetry at the top of the run directory.
+        let recordedRun = URL(fileURLWithPath: run.manifest.telemetryPath).deletingLastPathComponent()
+        return run.manifest.steps.flatMap { step in
+            step.artifacts.map {
+                verify($0, step: step.name, runDirectory: run.runDirectory, recordedRunDirectory: recordedRun)
+            }
         }.sorted {
             if $0.step != $1.step { return $0.step < $1.step }
             return $0.artifact.path < $1.artifact.path
         }
     }
 
-    public static func resolve(_ artifact: ArtifactRecord, runDirectory: URL) -> URL? {
+    /// Find the file that an artifact record describes.
+    ///
+    /// The inspected run always wins. When the record points inside the run that
+    /// HERMES wrote (`recordedRunDirectory`), only the matching file of
+    /// `runDirectory` counts: another copy of the run on the same disk says
+    /// nothing about this one. Artifacts outside the run keep their own path.
+    public static func resolve(
+        _ artifact: ArtifactRecord,
+        runDirectory: URL,
+        recordedRunDirectory: URL? = nil
+    ) -> URL? {
         let fm = FileManager.default
-        let recorded = URL(fileURLWithPath: artifact.path)
-        if fm.fileExists(atPath: recorded.path) { return recorded }
-
+        let recorded = URL(fileURLWithPath: artifact.path).standardizedFileURL
         let components = recorded.pathComponents
-        if let artifactsIndex = components.lastIndex(of: "artifacts"), artifactsIndex + 1 < components.count {
-            let suffix = components[(artifactsIndex + 1)...]
-            var candidate = runDirectory.appendingPathComponent("artifacts", isDirectory: true)
-            for component in suffix {
-                candidate.appendPathComponent(component)
-            }
-            if fm.fileExists(atPath: candidate.path) { return candidate }
+
+        func local(_ suffix: ArraySlice<String>) -> URL? {
+            let candidate = suffix.reduce(runDirectory) { $0.appendingPathComponent($1) }
+            return fm.fileExists(atPath: candidate.path) ? candidate : nil
         }
-        return nil
+
+        if let recordedRunDirectory {
+            let prefix = recordedRunDirectory.standardizedFileURL.pathComponents
+            if components.count > prefix.count, Array(components.prefix(prefix.count)) == prefix {
+                return local(components[prefix.count...])
+            }
+        } else if let index = components.lastIndex(of: "artifacts"), index + 1 < components.count,
+                  let found = local(components[index...]) {
+            return found
+        }
+        return fm.fileExists(atPath: recorded.path) ? recorded : nil
     }
 
-    public static func verify(_ artifact: ArtifactRecord, step: String, runDirectory: URL) -> ArtifactVerification {
-        guard let url = resolve(artifact, runDirectory: runDirectory) else {
+    public static func verify(
+        _ artifact: ArtifactRecord,
+        step: String,
+        runDirectory: URL,
+        recordedRunDirectory: URL? = nil
+    ) -> ArtifactVerification {
+        guard let url = resolve(
+            artifact, runDirectory: runDirectory, recordedRunDirectory: recordedRunDirectory
+        ) else {
             return ArtifactVerification(
                 step: step, artifact: artifact, resolvedURL: nil, status: .missing,
                 actualSizeBytes: nil, actualSHA256: nil, message: "artifact file not found"

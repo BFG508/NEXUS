@@ -15,11 +15,11 @@ public enum TelemetryLoader {
                 throw ATLASDecodingError.malformedTelemetry(line: index + 1, message: error.localizedDescription)
             }
         }
-        return events.sorted {
-            if $0.timestamp != $1.timestamp { return $0.timestamp < $1.timestamp }
-            if ($0.step ?? "") != ($1.step ?? "") { return ($0.step ?? "") < ($1.step ?? "") }
-            return $0.state < $1.state
-        }
+        // Events with the same timestamp keep the order of the file.
+        return events.enumerated().sorted {
+            if $0.element.timestamp != $1.element.timestamp { return $0.element.timestamp < $1.element.timestamp }
+            return $0.offset < $1.offset
+        }.map(\.element)
     }
 
     public static func validateRunIDs(_ events: [TelemetryEvent], expectedRunID: String) -> [ValidationIssue] {
@@ -33,10 +33,11 @@ public enum TelemetryLoader {
         }
     }
 
+    /// Telemetry of the inspected run. The recorded path may belong to another
+    /// copy of the run, so it only provides the file name.
     public static func resolveTelemetryURL(for run: LoadedRun) -> URL? {
         let fm = FileManager.default
         let recorded = URL(fileURLWithPath: run.manifest.telemetryPath)
-        if fm.fileExists(atPath: recorded.path) { return recorded }
         let local = run.runDirectory.appendingPathComponent(recorded.lastPathComponent)
         if fm.fileExists(atPath: local.path) { return local }
         let canonical = run.runDirectory.appendingPathComponent("telemetry.jsonl")

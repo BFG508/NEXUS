@@ -106,11 +106,15 @@ private func artifactsCommand(_ args: [String]) throws {
 }
 
 private func discoverCommand(_ path: String) throws {
-    let runs = try RunDiscovery.discover(in: URL(fileURLWithPath: path))
-    for run in runs {
+    let found = try RunDiscovery.scan(URL(fileURLWithPath: path))
+    for run in found.runs {
         print("\(ISO8601Coding.format(run.manifest.startedAt))\t\(run.manifest.status.rawValue)\t\(run.manifest.runID)\t\(run.manifest.scenario.name)")
     }
-    print("runs: \(runs.count)")
+    print("runs: \(found.runs.count)")
+    for run in found.unreadable {
+        fputs("ATLAS: cannot read \(run.directory.lastPathComponent): \(run.message)\n", stderr)
+    }
+    if !found.unreadable.isEmpty { fail("\(found.unreadable.count) run(s) could not be read") }
 }
 
 let args = Array(CommandLine.arguments.dropFirst())

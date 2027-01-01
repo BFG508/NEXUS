@@ -2,13 +2,13 @@
 
 **Advanced Temporal & Layered Analysis Suite**
 
-ATLAS is a Swift-based inspection and visualization client for reproducible simulation runs. Version 0.1.0 focuses on a stable offline workflow: load a HERMES run, validate its manifest, inspect project/step outcomes, reconstruct an execution timeline, inspect artifacts, verify hashes, and browse collections of runs.
+ATLAS is a Swift-based inspection and visualization client for reproducible simulation runs. It focuses on a stable offline workflow: load a HERMES run, validate its manifest, inspect project/step outcomes, reconstruct an execution timeline, inspect artifacts, verify hashes, and browse collections of runs.
 
 ATLAS is intentionally a **consumer of results and provenance**. It does not implement scientific, tactical, orbital, social, semantic, communication, or reliability models.
 
 ## Core capabilities
 
-ATLAS v0.1.0 provides:
+ATLAS provides:
 
 - strict decoding of `hermes.run_manifest.v1`;
 - portable manifest loading from either a run directory or `manifest.json`;
@@ -30,8 +30,8 @@ No third-party Swift package is required.
 ATLAS is designed around two modes:
 
 ```text
-Offline (implemented in v0.1.0)
---------------------------------
+Offline (implemented)
+---------------------
 HERMES run directory
   ├── manifest.json
   ├── telemetry.jsonl
@@ -49,11 +49,11 @@ HERMES service / telemetry transport
         ATLAS
 ```
 
-Offline operation is the canonical v0.1.0 path. A historical run remains inspectable even when no HERMES process is running.
+Offline operation is the canonical path. A historical run remains inspectable even when no HERMES process is running.
 
 ## Supported contract
 
-ATLAS v0.1.0 supports:
+ATLAS supports:
 
 ```text
 hermes.run_manifest.v1
@@ -124,7 +124,7 @@ Release checks run on Linux without SwiftUI or an Apple SDK. They compile and te
 ```bash
 swiftc -frontend -parse ATLAS/Sources/ATLASApp/*.swift
 go -C HERMES build -o /tmp/nexus-hermes ./cmd/hermes
-python scripts/check_hermes_atlas.py --hermes /tmp/nexus-hermes --atlas ATLAS/.build/debug/atlas
+cargo run --manifest-path scripts/Cargo.toml -- check-hermes-atlas --hermes /tmp/nexus-hermes --atlas ATLAS/.build/debug/atlas
 ```
 
 The last two commands run from the NEXUS repository root. The compatibility check exercises successful runs, preparation failures and duplicate step names using real HERMES and ATLAS executables. Syntax parsing does not type-check SwiftUI APIs or test graphical rendering, file-picker permissions or application launch; those UI behaviors remain unverified by Linux CI.
@@ -157,7 +157,7 @@ swift run --package-path ATLAS atlas inspect /path/to/run
 Example output:
 
 ```text
-ATLAS 0.1.0
+ATLAS 0.1.1
 run: integration-ci
 schema: hermes.run_manifest.v1
 scenario: nexus-hermes-v0.1-smoke
@@ -196,7 +196,7 @@ Verify every declared artifact against its recorded byte count and SHA-256:
 swift run --package-path ATLAS atlas artifacts --verify /path/to/run
 ```
 
-HERMES currently records absolute artifact paths. To keep archived/moved run directories usable, ATLAS first checks the recorded path and then attempts a safe relocation under the loaded run's local `artifacts/` tree.
+HERMES currently records absolute artifact paths. To keep archived/moved run directories usable, ATLAS first looks under the run that is being inspected and only uses a recorded path outside the recorded run directory when the artifact was declared there.
 
 ### Discover runs
 
@@ -204,11 +204,11 @@ HERMES currently records absolute artifact paths. To keep archived/moved run dir
 swift run --package-path ATLAS atlas discover /path/to/hermes-runs
 ```
 
-ATLAS scans direct child run directories containing `manifest.json`, loads valid manifests, and prints them newest-first.
+ATLAS scans direct child run directories containing `manifest.json`, loads valid manifests, and prints them newest-first. It also lists the runs that it cannot read and then exits with 1.
 
 ## macOS application
 
-On macOS the package exposes an `ATLASApp` executable target built with SwiftUI. The v0.1.0 application provides:
+On macOS the package exposes an `ATLASApp` executable target built with SwiftUI. The application provides:
 
 - file-based manifest/run loading;
 - run overview;
@@ -227,16 +227,16 @@ swift run --package-path ATLAS ATLASApp
 
 ## HERMES compatibility
 
-ATLAS v0.1.0 is tested against the HERMES v0.1.0 manifest structure. HERMES remains responsible for executing processes and writing provenance. ATLAS remains responsible for reading and presenting that result.
+ATLAS is tested against the manifests of the current HERMES. HERMES remains responsible for executing processes and writing provenance. ATLAS remains responsible for reading and presenting that result.
 
 ```text
-HERMES v0.1.0
+HERMES
       |
       | hermes.run_manifest.v1
       | telemetry.jsonl
       | artifacts
       v
-ATLAS v0.1.0
+ATLAS
 ```
 
 This is a platform/provenance boundary, not a scientific mapping. Scientific adapters between NEXUS projects continue to live at repository level under `integration/`.
@@ -294,6 +294,6 @@ ATLAS does not modify the loaded run. Inspection is read-only. Deterministic out
 
 ## Limitations
 
-ATLAS v0.1.0 is not a scientific validation tool. A green manifest or matching artifact hash proves structural integrity and provenance consistency, not physical, social, statistical, tactical, or engineering correctness of the upstream model.
+ATLAS is not a scientific validation tool. A green manifest or matching artifact hash proves structural integrity and provenance consistency, not physical, social, statistical, tactical, or engineering correctness of the upstream model.
 
-Live networking is not part of v0.1.0. The macOS application is intentionally focused on offline inspection; iPadOS and other Apple-platform targets are future work.
+ATLAS has no live networking. The macOS application is intentionally focused on offline inspection; iPadOS and other Apple-platform targets are future work.
