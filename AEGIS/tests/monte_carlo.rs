@@ -7,7 +7,9 @@ fn system() -> System {
         architecture: Architecture::Series,
         components: vec![Component {
             id: "c".to_string(),
-            lifetime: LifetimeModel::Exponential { failure_rate_per_hour: 1e-3 },
+            lifetime: LifetimeModel::Exponential {
+                failure_rate_per_hour: 1e-3,
+            },
             repair_rate_per_hour: None,
         }],
     }

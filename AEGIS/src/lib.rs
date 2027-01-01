@@ -7,4 +7,4 @@ pub mod models;
 pub mod monte_carlo;
 pub mod reliability;
 
-pub const VERSION: &str = "0.1.0";
+pub const VERSION: &str = env!("CARGO_PKG_VERSION");

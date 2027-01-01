@@ -7,13 +7,21 @@ fn close(a: f64, b: f64, tolerance: f64) {
 
 #[test]
 fn exponential_matches_closed_form() {
-    close(exponential::reliability(0.001, 1000.0).unwrap(), (-1.0_f64).exp(), 1e-14);
+    close(
+        exponential::reliability(0.001, 1000.0).unwrap(),
+        (-1.0_f64).exp(),
+        1e-14,
+    );
     close(exponential::mttf(0.001).unwrap(), 1000.0, 1e-12);
 }
 
 #[test]
 fn weibull_shape_one_reduces_to_exponential() {
-    close(weibull::reliability(1.0, 1000.0, 500.0).unwrap(), (-0.5_f64).exp(), 1e-14);
+    close(
+        weibull::reliability(1.0, 1000.0, 500.0).unwrap(),
+        (-0.5_f64).exp(),
+        1e-14,
+    );
     close(weibull::mttf(1.0, 1000.0).unwrap(), 1000.0, 1e-9);
 }
 
@@ -28,7 +36,11 @@ fn system_architectures_are_correct() {
 
 #[test]
 fn repairable_availability_matches_two_state_result() {
-    close(availability::steady_state(1e-4, 1e-2).unwrap(), 1e-2 / 1.01e-2, 1e-14);
+    close(
+        availability::steady_state(1e-4, 1e-2).unwrap(),
+        1e-2 / 1.01e-2,
+        1e-14,
+    );
 }
 
 #[test]
@@ -39,12 +51,17 @@ fn mixed_distribution_system_reports_no_steady_state_availability() {
         components: vec![
             Component {
                 id: "a".to_string(),
-                lifetime: LifetimeModel::Exponential { failure_rate_per_hour: 1e-5 },
+                lifetime: LifetimeModel::Exponential {
+                    failure_rate_per_hour: 1e-5,
+                },
                 repair_rate_per_hour: Some(1e-2),
             },
             Component {
                 id: "b".to_string(),
-                lifetime: LifetimeModel::Weibull { shape: 1.5, scale_hours: 100_000.0 },
+                lifetime: LifetimeModel::Weibull {
+                    shape: 1.5,
+                    scale_hours: 100_000.0,
+                },
                 repair_rate_per_hour: None,
             },
         ],

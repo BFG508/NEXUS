@@ -52,20 +52,44 @@ impl AnalysisReport {
         let mut out = String::new();
         out.push_str("{\n");
         out.push_str("  \"schema\": \"aegis.analysis.v1\",\n");
-        out.push_str(&format!("  \"aegis_version\": {},\n", escape_string(VERSION)));
-        out.push_str(&format!("  \"system_name\": {},\n", escape_string(&self.system_name)));
-        out.push_str(&format!("  \"mission_hours\": {:.17},\n", self.mission_hours));
-        out.push_str(&format!("  \"architecture\": {},\n", escape_string(&self.architecture)));
-        out.push_str(&format!("  \"system_reliability\": {:.17},\n", self.system_reliability));
+        out.push_str(&format!(
+            "  \"aegis_version\": {},\n",
+            escape_string(VERSION)
+        ));
+        out.push_str(&format!(
+            "  \"system_name\": {},\n",
+            escape_string(&self.system_name)
+        ));
+        out.push_str(&format!("  \"mission_hours\": {:?},\n", self.mission_hours));
+        out.push_str(&format!(
+            "  \"architecture\": {},\n",
+            escape_string(&self.architecture)
+        ));
+        out.push_str(&format!(
+            "  \"system_reliability\": {:?},\n",
+            self.system_reliability
+        ));
         out.push_str("  \"system_steady_state_availability\": ");
         push_optional_number(&mut out, self.system_steady_state_availability);
         out.push_str(",\n  \"components\": [\n");
         for (index, component) in self.components.iter().enumerate() {
             out.push_str("    {\n");
-            out.push_str(&format!("      \"id\": {},\n", escape_string(&component.id)));
-            out.push_str(&format!("      \"distribution\": {},\n", escape_string(&component.distribution)));
-            out.push_str(&format!("      \"reliability\": {:.17},\n", component.reliability));
-            out.push_str(&format!("      \"mttf_hours\": {:.17},\n", component.mttf_hours));
+            out.push_str(&format!(
+                "      \"id\": {},\n",
+                escape_string(&component.id)
+            ));
+            out.push_str(&format!(
+                "      \"distribution\": {},\n",
+                escape_string(&component.distribution)
+            ));
+            out.push_str(&format!(
+                "      \"reliability\": {:?},\n",
+                component.reliability
+            ));
+            out.push_str(&format!(
+                "      \"mttf_hours\": {:?},\n",
+                component.mttf_hours
+            ));
             out.push_str("      \"steady_state_availability\": ");
             push_optional_number(&mut out, component.steady_state_availability);
             out.push_str("\n    }");
@@ -90,16 +114,16 @@ pub fn monte_carlo_json(
             "  \"schema\": \"aegis.monte_carlo.v1\",\n",
             "  \"aegis_version\": {},\n",
             "  \"system_name\": {},\n",
-            "  \"mission_hours\": {:.17},\n",
+            "  \"mission_hours\": {:?},\n",
             "  \"architecture\": {},\n",
             "  \"runs\": {},\n",
             "  \"survived\": {},\n",
             "  \"seed\": {},\n",
-            "  \"survival_probability\": {:.17},\n",
-            "  \"standard_error\": {:.17},\n",
-            "  \"ci95_lower\": {:.17},\n",
-            "  \"ci95_upper\": {:.17},\n",
-            "  \"analytic_reliability\": {:.17}\n",
+            "  \"survival_probability\": {:?},\n",
+            "  \"standard_error\": {:?},\n",
+            "  \"ci95_lower\": {:?},\n",
+            "  \"ci95_upper\": {:?},\n",
+            "  \"analytic_reliability\": {:?}\n",
             "}}\n"
         ),
         escape_string(VERSION),
@@ -119,7 +143,7 @@ pub fn monte_carlo_json(
 
 fn push_optional_number(output: &mut String, value: Option<f64>) {
     match value {
-        Some(number) => output.push_str(&format!("{number:.17}")),
+        Some(number) => output.push_str(&format!("{number:?}")),
         None => output.push_str("null"),
     }
 }

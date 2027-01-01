@@ -13,9 +13,9 @@ impl Architecture {
         match self {
             Self::Series => series(probabilities),
             Self::Parallel => parallel(probabilities),
-            Self::KOutOfN { minimum_operational } => {
-                k_out_of_n(probabilities, *minimum_operational)
-            }
+            Self::KOutOfN {
+                minimum_operational,
+            } => k_out_of_n(probabilities, *minimum_operational),
         }
     }
 
@@ -29,7 +29,9 @@ impl Architecture {
         Ok(match self {
             Self::Series => count == operational.len(),
             Self::Parallel => count >= 1,
-            Self::KOutOfN { minimum_operational } => {
+            Self::KOutOfN {
+                minimum_operational,
+            } => {
                 if *minimum_operational == 0 || *minimum_operational > operational.len() {
                     return Err(AegisError::InvalidInput(format!(
                         "minimum_operational must be in 1..={}",
@@ -45,7 +47,9 @@ impl Architecture {
         match self {
             Self::Series => "series".to_string(),
             Self::Parallel => "parallel".to_string(),
-            Self::KOutOfN { minimum_operational } => format!("{minimum_operational}-out-of-n"),
+            Self::KOutOfN {
+                minimum_operational,
+            } => format!("{minimum_operational}-out-of-n"),
         }
     }
 }

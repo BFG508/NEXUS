@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.1.1 - 2026-09-20
+
+### Fixed
+
+- The Markov steady state is solved directly (GTH elimination on the closed class), so slow or stiff chains no longer return the uniform starting vector.
+- The transient solver splits long intervals and bounds the truncated tail. Large rate-time products used to lose probability mass.
+- OR gates and parallel systems keep small probabilities instead of rounding them to 0 or 1.
+- A mean lifetime that overflows is an error instead of `inf`.
+- Unknown, repeated or misspelled configuration keys are errors. Seeds above 2^53 keep their exact value in JSON.
+- Reports print numbers with full precision.
+
+### Changed
+
+- The version comes from `Cargo.toml`, and a test compares it with `VERSION`.
+
 ## 0.1.0 - 2026-09-10
 
 ### Added

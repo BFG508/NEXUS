@@ -7,7 +7,11 @@ pub fn series(probabilities: &[f64]) -> Result<f64, AegisError> {
 
 pub fn parallel(probabilities: &[f64]) -> Result<f64, AegisError> {
     validate_probabilities(probabilities)?;
-    Ok(1.0 - probabilities.iter().map(|p| 1.0 - p).product::<f64>())
+    Ok(-probabilities
+        .iter()
+        .map(|p| (-p).ln_1p())
+        .sum::<f64>()
+        .exp_m1())
 }
 
 pub fn k_out_of_n(probabilities: &[f64], minimum_operational: usize) -> Result<f64, AegisError> {

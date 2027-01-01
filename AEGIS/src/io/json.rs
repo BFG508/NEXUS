@@ -7,6 +7,8 @@ pub enum JsonValue {
     Null,
     Bool(bool),
     Number(f64),
+    /// A non-negative integer, kept exact up to `u64::MAX`.
+    Integer(u64),
     String(String),
     Array(Vec<JsonValue>),
     Object(BTreeMap<String, JsonValue>),
@@ -25,13 +27,18 @@ pub fn parse(text: &str) -> Result<JsonValue, AegisError> {
 struct Parser<'a> {
     bytes: &'a [u8],
     pos: usize,
+    depth: usize,
 }
+
+/// Deepest nesting of arrays and objects.
+const MAX_DEPTH: usize = 64;
 
 impl<'a> Parser<'a> {
     fn new(text: &'a str) -> Self {
         Self {
             bytes: text.as_bytes(),
             pos: 0,
+            depth: 0,
         }
     }
 
@@ -47,10 +54,23 @@ impl<'a> Parser<'a> {
 
     fn parse_value(&mut self) -> Result<JsonValue, AegisError> {
         self.skip_ws();
-        let byte = self.peek().ok_or_else(|| self.error("unexpected end of JSON"))?;
+        let byte = self
+            .peek()
+            .ok_or_else(|| self.error("unexpected end of JSON"))?;
         match byte {
-            b'{' => self.parse_object(),
-            b'[' => self.parse_array(),
+            b'{' | b'[' => {
+                if self.depth == MAX_DEPTH {
+                    return Err(self.error("JSON is nested too deeply"));
+                }
+                self.depth += 1;
+                let value = if byte == b'{' {
+                    self.parse_object()
+                } else {
+                    self.parse_array()
+                };
+                self.depth -= 1;
+                value
+            }
             b'"' => self.parse_string().map(JsonValue::String),
             b't' => {
                 self.expect_bytes(b"true")?;
@@ -64,7 +84,7 @@ impl<'a> Parser<'a> {
                 self.expect_bytes(b"null")?;
                 Ok(JsonValue::Null)
             }
-            b'-' | b'0'..=b'9' => self.parse_number().map(JsonValue::Number),
+            b'-' | b'0'..=b'9' => self.parse_number(),
             _ => Err(self.error("unexpected JSON token")),
         }
     }
@@ -83,6 +103,9 @@ impl<'a> Parser<'a> {
             self.skip_ws();
             self.consume(b':')?;
             let value = self.parse_value()?;
+            if object.contains_key(&key) {
+                return Err(self.error(&format!("duplicate JSON field '{key}'")));
+            }
             object.insert(key, value);
             self.skip_ws();
             match self.peek() {
@@ -147,8 +170,7 @@ impl<'a> Parser<'a> {
                                 if !(0xDC00..=0xDFFF).contains(&second) {
                                     return Err(self.error("invalid Unicode surrogate pair"));
                                 }
-                                0x10000 + ((first as u32 - 0xD800) << 10)
-                                    + (second as u32 - 0xDC00)
+                                0x10000 + ((first as u32 - 0xD800) << 10) + (second as u32 - 0xDC00)
                             } else {
                                 first as u32
                             };
@@ -188,7 +210,7 @@ impl<'a> Parser<'a> {
         u16::from_str_radix(text, 16).map_err(|_| self.error("invalid Unicode escape"))
     }
 
-    fn parse_number(&mut self) -> Result<f64, AegisError> {
+    fn parse_number(&mut self) -> Result<JsonValue, AegisError> {
         let start = self.pos;
         if self.peek() == Some(b'-') {
             self.pos += 1;
@@ -224,13 +246,16 @@ impl<'a> Parser<'a> {
         }
         let text = std::str::from_utf8(&self.bytes[start..self.pos])
             .map_err(|_| self.error("invalid number"))?;
+        if let Ok(value) = text.parse::<u64>() {
+            return Ok(JsonValue::Integer(value));
+        }
         let value = text
             .parse::<f64>()
             .map_err(|_| self.error("invalid JSON number"))?;
         if !value.is_finite() {
             return Err(self.error("JSON number must be finite"));
         }
-        Ok(value)
+        Ok(JsonValue::Number(value))
     }
 
     fn consume_digits(&mut self) {

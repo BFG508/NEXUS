@@ -32,7 +32,10 @@ impl System {
                 )));
             }
         }
-        if let Architecture::KOutOfN { minimum_operational } = &self.architecture {
+        if let Architecture::KOutOfN {
+            minimum_operational,
+        } = &self.architecture
+        {
             if *minimum_operational == 0 || *minimum_operational > self.components.len() {
                 return Err(AegisError::InvalidInput(format!(
                     "minimum_operational must be in 1..={}",

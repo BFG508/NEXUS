@@ -31,10 +31,56 @@ impl AnalysisConfig {
     }
 }
 
+const ROOT_KEYS: &[&str] = &[
+    "name",
+    "mission_hours",
+    "architecture",
+    "minimum_operational",
+    "monte_carlo_runs",
+    "seed",
+    "components",
+];
+
+fn component_keys(distribution: &str) -> &'static [&'static str] {
+    match distribution {
+        "exponential" => &[
+            "id",
+            "distribution",
+            "repair_rate_per_hour",
+            "failure_rate_per_hour",
+        ],
+        _ => &[
+            "id",
+            "distribution",
+            "repair_rate_per_hour",
+            "shape",
+            "scale_hours",
+        ],
+    }
+}
+
+/// A misspelled optional key would otherwise fall back to its default.
+fn reject_unknown<'a>(
+    keys: impl Iterator<Item = &'a String>,
+    allowed: &[&str],
+    place: &str,
+) -> Result<(), AegisError> {
+    for key in keys {
+        if !allowed.contains(&key.as_str()) {
+            return Err(AegisError::Parse(format!("unknown key '{key}' in {place}")));
+        }
+    }
+    Ok(())
+}
+
 pub fn load(path: impl AsRef<Path>) -> Result<AnalysisConfig, AegisError> {
     let path = path.as_ref();
     let text = fs::read_to_string(path)?;
-    match path.extension().and_then(|ext| ext.to_str()).map(|ext| ext.to_ascii_lowercase()) {
+    match path
+        .extension()
+        .and_then(|ext| ext.to_str())
+        .map(|ext| ext.to_ascii_lowercase())
+    {
         Some(ext) if ext == "json" => parse_json_config(&text),
         Some(ext) if ext == "toml" => parse_toml_config(&text),
         _ => {
@@ -51,9 +97,14 @@ pub fn load(path: impl AsRef<Path>) -> Result<AnalysisConfig, AegisError> {
 pub fn parse_json_config(text: &str) -> Result<AnalysisConfig, AegisError> {
     let root = match json::parse(text)? {
         JsonValue::Object(value) => value,
-        _ => return Err(AegisError::Parse("configuration root must be a JSON object".to_string())),
+        _ => {
+            return Err(AegisError::Parse(
+                "configuration root must be a JSON object".to_string(),
+            ))
+        }
     };
 
+    reject_unknown(root.keys(), ROOT_KEYS, "configuration")?;
     let name = required_string(&root, "name")?;
     let mission_hours = required_number(&root, "mission_hours")?;
     let architecture_name = required_string(&root, "architecture")?;
@@ -67,13 +118,21 @@ pub fn parse_json_config(text: &str) -> Result<AnalysisConfig, AegisError> {
         .ok_or_else(|| AegisError::Parse("missing JSON field 'components'".to_string()))?;
     let components_array = match components_value {
         JsonValue::Array(value) => value,
-        _ => return Err(AegisError::Parse("'components' must be a JSON array".to_string())),
+        _ => {
+            return Err(AegisError::Parse(
+                "'components' must be a JSON array".to_string(),
+            ))
+        }
     };
     let mut components = Vec::with_capacity(components_array.len());
     for (index, value) in components_array.iter().enumerate() {
         let object = match value {
             JsonValue::Object(value) => value,
-            _ => return Err(AegisError::Parse(format!("component {index} must be a JSON object"))),
+            _ => {
+                return Err(AegisError::Parse(format!(
+                    "component {index} must be a JSON object"
+                )))
+            }
         };
         components.push(component_from_json(object, index)?);
     }
@@ -126,16 +185,20 @@ pub fn parse_toml_config(text: &str) -> Result<AnalysisConfig, AegisError> {
                 line_number + 1
             )));
         }
-        if let Some(component) = current_component.as_mut() {
-            component.insert(key, value);
-        } else {
-            root.insert(key, value);
+        let table = current_component.as_mut().unwrap_or(&mut root);
+        if table.contains_key(&key) {
+            return Err(AegisError::Parse(format!(
+                "duplicate TOML key '{key}' at line {}",
+                line_number + 1
+            )));
         }
+        table.insert(key, value);
     }
     if let Some(component) = current_component.take() {
         component_maps.push(component);
     }
 
+    reject_unknown(root.keys(), ROOT_KEYS, "configuration")?;
     let name = toml_required_string(&root, "name")?;
     let mission_hours = toml_required_f64(&root, "mission_hours")?;
     let architecture_name = toml_required_string(&root, "architecture")?;
@@ -150,7 +213,11 @@ pub fn parse_toml_config(text: &str) -> Result<AnalysisConfig, AegisError> {
     }
 
     let config = AnalysisConfig {
-        system: System { name, architecture, components },
+        system: System {
+            name,
+            architecture,
+            components,
+        },
         mission_hours,
         monte_carlo_runs,
         seed,
@@ -180,7 +247,16 @@ fn component_from_json(
             )))
         }
     };
-    Ok(Component { id, lifetime, repair_rate_per_hour })
+    reject_unknown(
+        object.keys(),
+        component_keys(&distribution),
+        &format!("component {index}"),
+    )?;
+    Ok(Component {
+        id,
+        lifetime,
+        repair_rate_per_hour,
+    })
 }
 
 fn component_from_toml(
@@ -204,11 +280,26 @@ fn component_from_toml(
             )))
         }
     };
-    Ok(Component { id, lifetime, repair_rate_per_hour })
+    reject_unknown(
+        values.keys(),
+        component_keys(&distribution),
+        &format!("component {index}"),
+    )?;
+    Ok(Component {
+        id,
+        lifetime,
+        repair_rate_per_hour,
+    })
 }
 
-fn architecture_from_fields(name: &str, minimum_operational: Option<usize>) -> Result<Architecture, AegisError> {
+fn architecture_from_fields(
+    name: &str,
+    minimum_operational: Option<usize>,
+) -> Result<Architecture, AegisError> {
     match name {
+        "series" | "parallel" if minimum_operational.is_some() => Err(AegisError::Parse(format!(
+            "minimum_operational only applies to k_out_of_n, not to '{name}'"
+        ))),
         "series" => Ok(Architecture::Series),
         "parallel" => Ok(Architecture::Parallel),
         "k_out_of_n" => Ok(Architecture::KOutOfN {
@@ -225,7 +316,9 @@ fn architecture_from_fields(name: &str, minimum_operational: Option<usize>) -> R
 fn required_string(object: &BTreeMap<String, JsonValue>, key: &str) -> Result<String, AegisError> {
     match object.get(key) {
         Some(JsonValue::String(value)) => Ok(value.clone()),
-        Some(_) => Err(AegisError::Parse(format!("JSON field '{key}' must be a string"))),
+        Some(_) => Err(AegisError::Parse(format!(
+            "JSON field '{key}' must be a string"
+        ))),
         None => Err(AegisError::Parse(format!("missing JSON field '{key}'"))),
     }
 }
@@ -233,63 +326,117 @@ fn required_string(object: &BTreeMap<String, JsonValue>, key: &str) -> Result<St
 fn required_number(object: &BTreeMap<String, JsonValue>, key: &str) -> Result<f64, AegisError> {
     match object.get(key) {
         Some(JsonValue::Number(value)) => Ok(*value),
-        Some(_) => Err(AegisError::Parse(format!("JSON field '{key}' must be a number"))),
+        Some(JsonValue::Integer(value)) => Ok(*value as f64),
+        Some(_) => Err(AegisError::Parse(format!(
+            "JSON field '{key}' must be a number"
+        ))),
         None => Err(AegisError::Parse(format!("missing JSON field '{key}'"))),
     }
 }
 
-fn optional_number(object: &BTreeMap<String, JsonValue>, key: &str) -> Result<Option<f64>, AegisError> {
+fn optional_number(
+    object: &BTreeMap<String, JsonValue>,
+    key: &str,
+) -> Result<Option<f64>, AegisError> {
     match object.get(key) {
         Some(JsonValue::Number(value)) => Ok(Some(*value)),
+        Some(JsonValue::Integer(value)) => Ok(Some(*value as f64)),
         Some(JsonValue::Null) | None => Ok(None),
-        Some(_) => Err(AegisError::Parse(format!("JSON field '{key}' must be a number or null"))),
+        Some(_) => Err(AegisError::Parse(format!(
+            "JSON field '{key}' must be a number or null"
+        ))),
     }
 }
 
-fn optional_u64(object: &BTreeMap<String, JsonValue>, key: &str) -> Result<Option<u64>, AegisError> {
-    let value = match object.get(key) {
-        Some(JsonValue::Number(value)) => *value,
-        Some(JsonValue::Null) | None => return Ok(None),
-        Some(_) => return Err(AegisError::Parse(format!("JSON field '{key}' must be an integer"))),
-    };
-    if value < 0.0 || value.fract() != 0.0 || value > u64::MAX as f64 {
-        return Err(AegisError::Parse(format!("JSON field '{key}' must be a non-negative integer")));
+fn optional_u64(
+    object: &BTreeMap<String, JsonValue>,
+    key: &str,
+) -> Result<Option<u64>, AegisError> {
+    match object.get(key) {
+        Some(JsonValue::Integer(value)) => Ok(Some(*value)),
+        // 1e5 is a valid way to write an integer, and it is exact up to 2^53.
+        Some(JsonValue::Number(value))
+            if *value >= 0.0 && value.fract() == 0.0 && *value <= 9_007_199_254_740_992.0 =>
+        {
+            Ok(Some(*value as u64))
+        }
+        Some(JsonValue::Null) | None => Ok(None),
+        Some(_) => Err(AegisError::Parse(format!(
+            "JSON field '{key}' must be an integer between 0 and {}",
+            u64::MAX
+        ))),
     }
-    Ok(Some(value as u64))
 }
 
-fn toml_required_string(values: &BTreeMap<String, String>, key: &str) -> Result<String, AegisError> {
-    let raw = values.get(key).ok_or_else(|| AegisError::Parse(format!("missing TOML key '{key}'")))?;
-    parse_toml_string(raw).ok_or_else(|| AegisError::Parse(format!("TOML key '{key}' must be a quoted string")))
+fn toml_required_string(
+    values: &BTreeMap<String, String>,
+    key: &str,
+) -> Result<String, AegisError> {
+    let raw = values
+        .get(key)
+        .ok_or_else(|| AegisError::Parse(format!("missing TOML key '{key}'")))?;
+    parse_toml_string(raw)
+        .ok_or_else(|| AegisError::Parse(format!("TOML key '{key}' must be a valid quoted string")))
 }
 
 fn toml_required_f64(values: &BTreeMap<String, String>, key: &str) -> Result<f64, AegisError> {
-    let raw = values.get(key).ok_or_else(|| AegisError::Parse(format!("missing TOML key '{key}'")))?;
+    let raw = values
+        .get(key)
+        .ok_or_else(|| AegisError::Parse(format!("missing TOML key '{key}'")))?;
     parse_f64(raw, key)
 }
 
-fn toml_optional_f64(values: &BTreeMap<String, String>, key: &str) -> Result<Option<f64>, AegisError> {
+fn toml_optional_f64(
+    values: &BTreeMap<String, String>,
+    key: &str,
+) -> Result<Option<f64>, AegisError> {
     values.get(key).map(|raw| parse_f64(raw, key)).transpose()
 }
 
-fn toml_optional_u64(values: &BTreeMap<String, String>, key: &str) -> Result<Option<u64>, AegisError> {
+fn toml_optional_u64(
+    values: &BTreeMap<String, String>,
+    key: &str,
+) -> Result<Option<u64>, AegisError> {
     values
         .get(key)
         .map(|raw| {
-            raw.replace('_', "")
-                .parse::<u64>()
-                .map_err(|_| AegisError::Parse(format!("TOML key '{key}' must be a non-negative integer")))
+            raw.replace('_', "").parse::<u64>().map_err(|_| {
+                AegisError::Parse(format!("TOML key '{key}' must be a non-negative integer"))
+            })
         })
         .transpose()
 }
 
+/// Read a basic TOML string. Any text after the closing quote is an error.
 fn parse_toml_string(raw: &str) -> Option<String> {
-    let trimmed = raw.trim();
-    if trimmed.len() >= 2 && trimmed.starts_with('"') && trimmed.ends_with('"') {
-        Some(trimmed[1..trimmed.len() - 1].replace("\\\"", "\"").replace("\\\\", "\\"))
-    } else {
-        None
+    let inner = raw.trim().strip_prefix('"')?.strip_suffix('"')?;
+    let mut output = String::with_capacity(inner.len());
+    let mut chars = inner.chars();
+    while let Some(ch) = chars.next() {
+        match ch {
+            '"' => return None,
+            '\\' => output.push(match chars.next()? {
+                '"' => '"',
+                '\\' => '\\',
+                'b' => '\u{0008}',
+                'f' => '\u{000C}',
+                'n' => '\n',
+                'r' => '\r',
+                't' => '\t',
+                marker @ ('u' | 'U') => {
+                    let length = if marker == 'u' { 4 } else { 8 };
+                    let digits = chars.by_ref().take(length).collect::<String>();
+                    if digits.len() != length || !digits.bytes().all(|b| b.is_ascii_hexdigit()) {
+                        return None;
+                    }
+                    char::from_u32(u32::from_str_radix(&digits, 16).ok()?)?
+                }
+                _ => return None,
+            }),
+            other => output.push(other),
+        }
     }
+    Some(output)
 }
 
 fn parse_f64(raw: &str, key: &str) -> Result<f64, AegisError> {
@@ -298,7 +445,9 @@ fn parse_f64(raw: &str, key: &str) -> Result<f64, AegisError> {
         .parse::<f64>()
         .map_err(|_| AegisError::Parse(format!("TOML key '{key}' must be numeric")))?;
     if !value.is_finite() {
-        return Err(AegisError::Parse(format!("TOML key '{key}' must be finite")));
+        return Err(AegisError::Parse(format!(
+            "TOML key '{key}' must be finite"
+        )));
     }
     Ok(value)
 }

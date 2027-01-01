@@ -2,13 +2,13 @@
 
 **Autonomous Engine for Graded Integrity & Survivability**
 
-AEGIS is a dependency-free Rust engine for reliability, availability and mission-survivability studies. The v0.1.0 release provides deterministic analytical models, continuous-time Markov analysis, independent-event fault trees, reproducible Monte Carlo simulation, and portable TOML/JSON configuration without embedding any NEXUS-specific assumptions.
+AEGIS is a dependency-free Rust engine for reliability, availability and mission-survivability studies. It provides deterministic analytical models, continuous-time Markov analysis, independent-event fault trees, reproducible Monte Carlo simulation, and portable TOML/JSON configuration without embedding any NEXUS-specific assumptions.
 
 AEGIS is an engineering analysis tool, not a certification authority. Its numerical outputs require independent verification and validation before they can support qualification, mission assurance, or safety decisions.
 
 ## Core capabilities
 
-AEGIS v0.1.0 implements:
+AEGIS implements:
 
 - exponential lifetime models;
 - Weibull lifetime models;
@@ -19,7 +19,7 @@ AEGIS v0.1.0 implements:
 - independent-event AND/OR fault trees;
 - finite-state continuous-time Markov chains (CTMCs);
 - transient CTMC probabilities by uniformization;
-- CTMC steady-state iteration;
+- CTMC steady state by direct elimination;
 - reproducible Monte Carlo mission survival;
 - Wilson 95% confidence intervals for Monte Carlo survival probability;
 - TOML and JSON configuration inputs;
@@ -105,7 +105,7 @@ A CTMC is represented by generator matrix \(Q\), with non-negative off-diagonal 
 P=I+\frac{Q}{q},
 \]
 
-where \(q\) is chosen above the maximum exit rate. This yields a numerically stable Poisson-weighted series for finite state spaces.
+where \(q\) is chosen above the maximum exit rate. Long intervals are split into steps, and each step stops when the remaining Poisson tail is below the tolerance. The steady state comes from GTH elimination on the closed class. A chain with several closed classes has no unique steady state and is an error.
 
 ### Monte Carlo
 
@@ -132,13 +132,14 @@ AEGIS/
 ├── benches/                    Dependency-free performance benchmark
 ├── Cargo.toml
 ├── Cargo.lock
+├── CHANGELOG.md
 ├── VERSION
 └── README.md
 ```
 
 ## Build and test
 
-AEGIS requires stable Rust with the 2021 edition.
+AEGIS requires Rust 1.80 or later.
 
 ```bash
 cargo fmt --all -- --check
@@ -218,7 +219,7 @@ Supported architecture values are:
 - `parallel`;
 - `k_out_of_n`, which additionally requires `minimum_operational`.
 
-JSON accepts the same field names.
+JSON accepts the same field names. Unknown and repeated keys are errors.
 
 ## Output contract
 
@@ -238,11 +239,11 @@ These are standalone AEGIS schemas. A NEXUS adapter may wrap them in a NEXUS con
 
 ## Reproducibility
 
-AEGIS v0.1.0 keeps simulation randomness local to each invocation. The report records the seed, requested run count, mission duration, and analytical baseline. Re-running the same configuration with the same seed produces the same Monte Carlo survival count.
+AEGIS keeps simulation randomness local to each invocation. The report records the seed, requested run count, mission duration, and analytical baseline. Re-running the same configuration with the same seed produces the same Monte Carlo survival count.
 
 ## Numerical assumptions
 
-- Component failures are statistically independent in the v0.1.0 system-reliability and Monte Carlo models.
+- Component failures are statistically independent in the system-reliability and Monte Carlo models.
 - Steady-state repairable availability is implemented only for exponential lifetime models.
 - Weibull repair/rejuvenation processes are not inferred from an MTTF.
 - Fault-tree basic events are treated as independent. Repeated event IDs, including across nested gates, are rejected because they require a dependent-event model.
@@ -278,4 +279,4 @@ AEGIS v0.1.0 keeps simulation randomness local to each invocation. The report re
 
 ## Limitations
 
-AEGIS v0.1.0 is not a certified RAMS, FDIR, safety, or mission-assurance tool. It does not model every dependency between real failure modes, does not infer failure rates from operational telemetry, and does not replace domain-specific reliability data or independent engineering review.
+AEGIS is not a certified RAMS, FDIR, safety, or mission-assurance tool. It does not model every dependency between real failure modes, does not infer failure rates from operational telemetry, and does not replace domain-specific reliability data or independent engineering review.

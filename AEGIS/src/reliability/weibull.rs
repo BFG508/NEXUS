@@ -16,7 +16,13 @@ pub fn mttf(shape: f64, scale: f64) -> Result<f64, AegisError> {
             "Weibull scale must be finite and strictly positive".to_string(),
         ));
     }
-    Ok(scale * gamma(1.0 + 1.0 / shape))
+    let value = scale * gamma(1.0 + 1.0 / shape);
+    if !value.is_finite() {
+        return Err(AegisError::InvalidInput(
+            "Weibull MTTF exceeds the floating-point range".to_string(),
+        ));
+    }
+    Ok(value)
 }
 
 fn validate(shape: f64, scale: f64, time: f64) -> Result<(), AegisError> {
@@ -38,7 +44,7 @@ fn validate(shape: f64, scale: f64, time: f64) -> Result<(), AegisError> {
     Ok(())
 }
 
-// Lanczos approximation for positive arguments. The v0.1.0 Weibull MTTF
+// Lanczos approximation for positive arguments. The Weibull MTTF
 // calls gamma only for x > 1, but reflection is included for completeness.
 fn gamma(z: f64) -> f64 {
     const COEFFS: [f64; 9] = [

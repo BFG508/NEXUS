@@ -20,5 +20,11 @@ pub fn mttf(failure_rate: f64) -> Result<f64, AegisError> {
             "failure rate must be finite and strictly positive for finite MTTF".to_string(),
         ));
     }
-    Ok(1.0 / failure_rate)
+    let value = 1.0 / failure_rate;
+    if !value.is_finite() {
+        return Err(AegisError::InvalidInput(
+            "exponential MTTF exceeds the floating-point range".to_string(),
+        ));
+    }
+    Ok(value)
 }

@@ -6,9 +6,9 @@ use aegis::error::AegisError;
 use aegis::fault_tree::FaultTreeNode;
 use aegis::io::config;
 use aegis::io::report::{monte_carlo_json, AnalysisReport};
+use aegis::io::write_text;
 use aegis::markov::Ctmc;
 use aegis::monte_carlo::simulate_mission;
-use aegis::io::write_text;
 
 fn main() {
     if let Err(error) = run() {
@@ -47,7 +47,11 @@ fn command_validate(args: &[String]) -> Result<(), AegisError> {
     }
     let config = config::load(&args[0])?;
     config.validate()?;
-    println!("valid: {} ({} components)", config.system.name, config.system.components.len());
+    println!(
+        "valid: {} ({} components)",
+        config.system.name,
+        config.system.components.len()
+    );
     Ok(())
 }
 

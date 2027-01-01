@@ -73,7 +73,11 @@ fn sample_failure_time(model: &LifetimeModel, rng: &mut SplitMix64) -> Result<f6
             Ok(-u.ln() / failure_rate_per_hour)
         }
         LifetimeModel::Weibull { shape, scale_hours } => {
-            if !shape.is_finite() || *shape <= 0.0 || !scale_hours.is_finite() || *scale_hours <= 0.0 {
+            if !shape.is_finite()
+                || *shape <= 0.0
+                || !scale_hours.is_finite()
+                || *scale_hours <= 0.0
+            {
                 return Err(AegisError::InvalidInput(
                     "Weibull shape and scale must be finite and > 0".to_string(),
                 ));

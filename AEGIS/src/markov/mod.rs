@@ -1,5 +1,8 @@
 use crate::error::AegisError;
 
+/// Expected jumps in one uniformization segment.
+const MAX_SEGMENT_JUMPS: f64 = 100.0;
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct Ctmc {
     generator: Vec<Vec<f64>>,
@@ -53,32 +56,58 @@ impl Ctmc {
         }
         let q = max_exit * 1.01;
         let p = uniformized_transition(&self.generator, q);
-        let qt = q * time;
-
-        let mut term_vector = initial.to_vec();
-        let mut weight = (-qt).exp();
-        let mut cumulative_weight = weight;
-        let mut result = term_vector.iter().map(|v| v * weight).collect::<Vec<_>>();
-
-        for n in 1..=max_terms {
-            term_vector = multiply_row_vector(&term_vector, &p);
-            weight *= qt / n as f64;
-            cumulative_weight += weight;
-            for (target, value) in result.iter_mut().zip(term_vector.iter()) {
-                *target += weight * value;
-            }
-            if 1.0 - cumulative_weight <= tolerance {
-                normalize(&mut result);
-                return Ok(result);
-            }
+        // exp(-qt) underflows for qt above 745, so long times run in segments.
+        let segments = (q * time / MAX_SEGMENT_JUMPS).ceil().max(1.0);
+        if !segments.is_finite() || segments > max_terms as f64 {
+            return Err(not_converged(max_terms));
         }
-
-        Err(AegisError::InvalidInput(format!(
-            "Markov uniformization did not converge within {max_terms} terms"
-        )))
+        let qt = q * time / segments;
+        let segment_tolerance = tolerance / segments;
+        let mut state = initial.to_vec();
+        let mut terms = 0;
+        for _ in 0..segments as usize {
+            let mut term_vector = state;
+            let mut weight = (-qt).exp();
+            let mut result = term_vector.iter().map(|v| v * weight).collect::<Vec<_>>();
+            let mut n = 0.0;
+            loop {
+                // Beyond the mean, the rest of the Poisson series is below a
+                // geometric series with this ratio.
+                let ratio = qt / (n + 1.0);
+                if ratio < 1.0 && weight * ratio / (1.0 - ratio) <= segment_tolerance {
+                    break;
+                }
+                if terms == max_terms {
+                    return Err(not_converged(max_terms));
+                }
+                terms += 1;
+                n += 1.0;
+                term_vector = multiply_row_vector(&term_vector, &p);
+                weight *= qt / n;
+                for (target, value) in result.iter_mut().zip(term_vector.iter()) {
+                    *target += weight * value;
+                }
+            }
+            normalize(&mut result);
+            state = result;
+        }
+        Ok(state)
     }
 
-    pub fn steady_state(&self, tolerance: f64, max_iterations: usize) -> Result<Vec<f64>, AegisError> {
+    /// Return the stationary distribution.
+    ///
+    /// The Grassmann-Taksar-Heyman elimination is direct and never subtracts,
+    /// so stiff generators keep full precision. `tolerance` and
+    /// `max_iterations` belonged to the former iteration. They are still
+    /// validated, and the result does not depend on them.
+    ///
+    /// A generator with more than one closed class has no unique stationary
+    /// distribution and is an error.
+    pub fn steady_state(
+        &self,
+        tolerance: f64,
+        max_iterations: usize,
+    ) -> Result<Vec<f64>, AegisError> {
         if !tolerance.is_finite() || tolerance <= 0.0 || tolerance >= 1.0 {
             return Err(AegisError::InvalidInput(
                 "Markov tolerance must be in (0, 1)".to_string(),
@@ -90,37 +119,82 @@ impl Ctmc {
             ));
         }
 
-        let max_exit = self
-            .generator
+        let closed = self.closed_class()?;
+        let n = closed.len();
+        let mut rates = closed
             .iter()
-            .enumerate()
-            .map(|(i, row)| -row[i])
-            .fold(0.0_f64, f64::max);
-        if max_exit == 0.0 {
-            return Ok(vec![1.0 / self.state_count() as f64; self.state_count()]);
-        }
-        let q = max_exit * 1.01;
-        let p = uniformized_transition(&self.generator, q);
-        let mut current = vec![1.0 / self.state_count() as f64; self.state_count()];
-
-        for _ in 0..max_iterations {
-            let mut next = multiply_row_vector(&current, &p);
-            normalize(&mut next);
-            let delta: f64 = current
-                .iter()
-                .zip(next.iter())
-                .map(|(a, b)| (a - b).abs())
-                .sum();
-            if delta <= tolerance {
-                return Ok(next);
+            .map(|&i| {
+                closed
+                    .iter()
+                    .map(|&j| self.generator[i][j])
+                    .collect::<Vec<_>>()
+            })
+            .collect::<Vec<_>>();
+        for last in (1..n).rev() {
+            let exit: f64 = rates[last][..last].iter().sum();
+            for i in 0..last {
+                rates[i][last] /= exit;
+                for j in 0..last {
+                    if i != j {
+                        rates[i][j] += rates[i][last] * rates[last][j];
+                    }
+                }
             }
-            current = next;
         }
-
-        Err(AegisError::InvalidInput(format!(
-            "Markov steady-state iteration did not converge within {max_iterations} iterations"
-        )))
+        let mut weights = vec![1.0; n];
+        for state in 1..n {
+            weights[state] = (0..state).map(|i| weights[i] * rates[i][state]).sum();
+            // Keep the weights bounded when rates differ by many orders.
+            normalize(&mut weights[..=state]);
+        }
+        let mut distribution = vec![0.0; self.state_count()];
+        for (&state, weight) in closed.iter().zip(weights) {
+            distribution[state] = weight;
+        }
+        Ok(distribution)
     }
+
+    /// States of the only closed communicating class.
+    fn closed_class(&self) -> Result<Vec<usize>, AegisError> {
+        let n = self.state_count();
+        let reachable = (0..n)
+            .map(|start| self.reachable_from(start))
+            .collect::<Vec<_>>();
+        let recurrent = (0..n)
+            .filter(|&i| (0..n).all(|j| !reachable[i][j] || reachable[j][i]))
+            .collect::<Vec<_>>();
+        if recurrent
+            .iter()
+            .any(|&state| !reachable[recurrent[0]][state])
+        {
+            return Err(AegisError::InvalidInput(
+                "Markov generator has several closed classes, so its steady state is not unique"
+                    .to_string(),
+            ));
+        }
+        Ok(recurrent)
+    }
+
+    fn reachable_from(&self, start: usize) -> Vec<bool> {
+        let mut seen = vec![false; self.state_count()];
+        seen[start] = true;
+        let mut pending = vec![start];
+        while let Some(state) = pending.pop() {
+            for (next, &rate) in self.generator[state].iter().enumerate() {
+                if next != state && rate > 0.0 && !seen[next] {
+                    seen[next] = true;
+                    pending.push(next);
+                }
+            }
+        }
+        seen
+    }
+}
+
+fn not_converged(max_terms: usize) -> AegisError {
+    AegisError::InvalidInput(format!(
+        "Markov uniformization did not converge within {max_terms} terms"
+    ))
 }
 
 fn validate_generator(generator: &[Vec<f64>]) -> Result<(), AegisError> {

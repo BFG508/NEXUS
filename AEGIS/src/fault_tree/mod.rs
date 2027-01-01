@@ -47,11 +47,12 @@ impl FaultTreeNode {
                         "OR gate must have at least one child".to_string(),
                     ));
                 }
-                let mut complement = 1.0;
+                // log1p and expm1 keep probabilities below the machine epsilon.
+                let mut log_complement = 0.0;
                 for child in children {
-                    complement *= 1.0 - child.evaluate_unique(events)?;
+                    log_complement += (-child.evaluate_unique(events)?).ln_1p();
                 }
-                Ok(1.0 - complement)
+                Ok(-log_complement.exp_m1())
             }
         }
     }

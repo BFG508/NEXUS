@@ -6,7 +6,9 @@ use aegis::monte_carlo::simulate_mission;
 fn main() {
     let system = System {
         name: "benchmark".to_string(),
-        architecture: Architecture::KOutOfN { minimum_operational: 2 },
+        architecture: Architecture::KOutOfN {
+            minimum_operational: 2,
+        },
         components: (0..4)
             .map(|index| Component {
                 id: format!("c{index}"),
