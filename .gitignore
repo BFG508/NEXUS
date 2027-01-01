@@ -104,6 +104,7 @@ Manifest.toml
 .RData
 .Ruserdata
 .Rproj.user/
+GAIA/renv/.gitignore
 GAIA/renv/cellar/
 GAIA/renv/library/
 GAIA/renv/local/
@@ -156,10 +157,7 @@ slprj/
 *.dll
 *.exe
 *.out
-SPARTAN/spartan_core
-SPARTAN/spartan_audit_tool
-SPARTAN/spartan_import_tool
-SPARTAN/spartan_snapshot_tool
+SPARTAN/bin/
 
 # SPARTAN runtime data
 SPARTAN/spartan_tactical.dat*

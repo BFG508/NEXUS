@@ -1,7 +1,7 @@
 name = "ETHOS"
 uuid = "9023c82d-b7e4-48fd-8486-9f9b4bb5f84e"
 authors = ["ETHOS contributors"]
-version = "1.1.0"
+version = "1.1.1"
 
 [deps]
 Dates = "ade2ca70-3891-5945-98fb-dc099432e06a"

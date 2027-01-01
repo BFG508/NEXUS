@@ -1,0 +1,27 @@
+{
+  "policy_id": "nexus.link.gaia_beam.example.v1",
+  "description": "The antenna points closer to broadside for a planet more like the Earth. This is a scenario choice, not a scientific relation.",
+  "from": "GAIA",
+  "to": "BEAM",
+  "template": {
+    "frequency_hz": 1000000000.0,
+    "cases": [
+      {
+        "target_deg": 90.0,
+        "realized_angle_deg": 90.0
+      }
+    ]
+  },
+  "values": [
+    {
+      "source": "/payload/targets/*/esi_proxy",
+      "reduce": "maximum",
+      "scale": 60,
+      "offset": 30,
+      "minimum": 30,
+      "maximum": 90,
+      "target": "/cases/0/target_deg",
+      "units": "similarity from 0 to 1 to degrees from the array axis"
+    }
+  ]
+}

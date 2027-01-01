@@ -116,6 +116,17 @@ fn building_is_repeatable_and_replaces_the_previous_version() {
 }
 
 #[test]
+fn every_crate_forbids_unsafe() {
+    let repository = Repository::new();
+    repository.write("A/Cargo.toml", "[package]\nname = \"a\"\n");
+    assert!(preflight::check_rust(&repository.0)
+        .unwrap_err()
+        .contains("A/Cargo.toml"));
+    repository.write("A/Cargo.toml", "[lints.rust]\nunsafe_code = \"forbid\"\n");
+    preflight::check_rust(&repository.0).unwrap();
+}
+
+#[test]
 fn packaging_rejects_bad_input() {
     let repository = Repository::new();
     assert!(package::build(&repository.0, "UNKNOWN").is_err());

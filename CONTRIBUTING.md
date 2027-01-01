@@ -6,7 +6,7 @@ Before preparing a commit or push, inspect the affected GitHub workflow definiti
 
 AI assistants follow `AI.md`. Its skills are optional Git submodules under `submodules/skills/`, and no project needs them to build, test or release.
 
-The stabilization plan for all projects and their integrations is `docs/ROADMAP_1_0.md`. Documentation-only changes need appropriate consistency and format checks, rather than every native runtime.
+Documentation-only changes need appropriate consistency and format checks, rather than every native runtime.
 
 Do not commit local environments, generated simulation outputs, downloaded large datasets, compiled binaries, or `_release_assets/` / `_local_assets/`.
 
@@ -35,7 +35,7 @@ Recommended EDEN local workflow:
 
 ```bash
 cd EDEN
-julia --project=. scripts/bootstrap.jl
+julia --project=. -e 'using Pkg; Pkg.instantiate()'
 julia --project=. -e 'using Pkg; Pkg.test()'
 julia --project=. scripts/run_theory_validation.jl
 ```

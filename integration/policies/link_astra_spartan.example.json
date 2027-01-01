@@ -1,0 +1,28 @@
+{
+  "policy_id": "nexus.link.astra_spartan.example.v1",
+  "description": "A heavier star leaves the asset with less delta-v margin. This is a scenario choice, not a scientific relation.",
+  "from": "ASTRA",
+  "to": "SPARTAN",
+  "template": {
+    "assets": [
+      {
+        "type": "SCOUT",
+        "id": "A-001",
+        "integrity": 100,
+        "delta_v": 500
+      }
+    ]
+  },
+  "values": [
+    {
+      "source": "/payload/star/mass_solar",
+      "scale": -200,
+      "offset": 900,
+      "minimum": 100,
+      "maximum": 99999,
+      "round": true,
+      "target": "/assets/0/delta_v",
+      "units": "solar masses to SPARTAN delta-v units"
+    }
+  ]
+}

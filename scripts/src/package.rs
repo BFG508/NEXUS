@@ -46,12 +46,6 @@ const SKIPPED_NAMES: [&str; 12] = [
     "Manifest.toml",
 ];
 
-/// Releases that predate this packager. They are selected, never rebuilt.
-const HISTORICAL: [(&str, &[&str]); 2] = [
-    ("EDEN", &["0.1.0", "0.2.0"]),
-    ("ETHOS", &["0.1.0", "0.1.1", "0.2.0", "1.0.0"]),
-];
-
 /// Whether a path, relative to its project, stays out of the release.
 fn skipped(path: &Path) -> bool {
     let parts: Vec<&str> = path.iter().filter_map(|part| part.to_str()).collect();
@@ -172,15 +166,10 @@ fn remove_stale(directory: &Path, project: &str, current: &Path) -> Result<()> {
     Ok(())
 }
 
-/// Path of a preserved historical ZIP.
+/// Path of the preserved ZIP of an earlier version. It is selected, never rebuilt.
 pub fn historical(root: &Path, project: &str, version: &str) -> Result<PathBuf> {
-    let known = HISTORICAL
-        .iter()
-        .any(|(name, versions)| *name == project && versions.contains(&version));
-    if !known {
-        return Err(format!(
-            "{project} v{version} is not a preserved historical release"
-        ));
+    if !PROJECTS.contains(&project) {
+        return Err(format!("unknown project {project}"));
     }
     let path = root
         .join("_release_assets/historical")
@@ -188,7 +177,7 @@ pub fn historical(root: &Path, project: &str, version: &str) -> Result<PathBuf> 
         .join(format!("{project}-v{version}.zip"));
     if !path.is_file() {
         return Err(format!(
-            "missing historical release asset: {}",
+            "{project} v{version} is not preserved: {}",
             path.display()
         ));
     }

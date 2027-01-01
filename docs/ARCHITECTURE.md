@@ -1,108 +1,46 @@
 # NEXUS architecture
 
-NEXUS is a monorepo of independently executable projects connected through a repository-level integration layer. Domain implementations do not import sibling source trees and project releases do not contain cross-project adapters.
+NEXUS has eleven projects that run on their own, and one integration layer that connects them. No project imports the code of another, and no release contains integration code.
 
-## Domain ownership
+## Who owns what
 
-- **AEGIS:** reliability, availability, fault/degradation models, FDIR coverage, and survivability analysis.
+| Project | Owns |
+|---|---|
+| AEGIS | Reliability, availability, fault trees and fault detection coverage |
+| ASTRA | Stars, planets, geology and the first conditions of civilizations |
+| ATLAS | Reading, checking and showing the records of a run |
+| BEAM | Steering and array factor of ideal antenna arrays |
+| EDEN | Societies of agents, evolutionary games and invasion tests |
+| ETHOS | Texts, their sources, and how the use of a concept changes |
+| GAIA | Exoplanet catalogs and habitability proxies |
+| HERMES | Order of execution, processes, logs, hashes and run records |
+| LEVI | Orbit propagation and Lambert transfers |
+| SCALE | Dice, random state changes and their controllers |
+| SPARTAN | The stored state of a fleet |
 
-- **ASTRA:** stellar systems, planets, geology proxies, and civilization initial conditions.
-- **GAIA:** exoplanet data processing, habitability, and astrobiology proxies.
-- **ETHOS:** corpus provenance, lexical/concept analysis, distributional semantics, and semantic-shift uncertainty.
-- **EDEN:** agent-based ethical/social dynamics, evolutionary game experiments, and invasion diagnostics.
-- **SCALE:** stochastic dice/state-transition behavior and entropy/controller experiments.
-- **SPARTAN:** tactical asset persistence and fixed-width operational state.
-- **BEAM:** ideal phased-array steering and array-factor calculations.
-- **LEVI:** orbital mechanics, Lambert transfers, and trajectory studies.
+HERMES and ATLAS have no scientific model. HERMES knows steps, processes and files. ATLAS knows the run records of HERMES, and does not interpret the files of a run.
 
-## Platform ownership
+## Rules for an adapter
 
-- **HERMES:** generic heterogeneous workflow orchestration, dependency scheduling, subprocess execution, provenance, and artifacts. It contains no scientific model.
-- **ATLAS:** Swift-based offline/live visualization of run manifests, artifacts, timelines, and future telemetry. It consumes results rather than implementing scientific models.
+Everything between two projects lives in `integration/`. An adapter may:
 
-HERMES v0.1.0, AEGIS v0.1.0, and ATLAS v0.1.0 are implemented. HERMES participates only at the orchestration layer. AEGIS remains a domain-agnostic reliability engine, while NEXUS-specific reliability mappings live under `integration/` and require explicit policies. ATLAS consumes HERMES execution/provenance records and declared artifacts without embedding sibling scientific models. All standalone releases remain isolated from repository-level adapters and contracts.
+1. run a program through its documented interface;
+2. translate its output into a versioned contract;
+3. translate a contract into the documented input of another program;
+4. apply a policy file, and leave a record of what the policy did.
 
-## HERMES orchestration boundary
+It must not compute what a project owns and present it as the result of that project.
 
-HERMES consumes executable scenario definitions rather than scientific contracts. The canonical v0.1.0 smoke path is:
+## Policies
 
-```text
-SCALE stochastic_event.v1 fixture
-        |
-        v
-NEXUS adapter -> SPARTAN tactical_state.v1
-        |
-        v
-NEXUS adapter -> BEAM communication_state.v1
-        |\
-        | \-> explicit reliability policy -> AEGIS v0.1.0 analysis
-        |
-        \----> NEXUS adapter -> LEVI trajectory_request.v1
-```
+There is no scientific relation between most of these domains. A policy is a separate file that says how a value of one becomes a value of another, in which units and between which limits. Each example says that it is a scenario choice. This keeps the assumption visible and lets the reader change it.
 
-The scenario definition is stored in `integration/scenarios/hermes_v0.1_smoke.yaml`. This placement is intentional: the commands know about NEXUS, while the HERMES engine only knows about steps, dependencies, processes, artifacts, logs, and provenance.
+## Contracts
 
-## ATLAS visualization boundary
+The contracts are JSON Schema files in `integration/contracts/`, with their own versions. A project can release a new version without changing a contract if its files stay compatible. [INTEGRATION.md](INTEGRATION.md) lists them, with the commands and the scenarios.
 
-ATLAS v0.1.0 consumes the generic HERMES v0.1.0 run record rather than importing HERMES implementation code. Its offline input boundary is:
+ATLAS and HERMES share the format `hermes.run_manifest.v1`. A run folder has `manifest.json`, `telemetry.jsonl`, `artifacts/` and `logs/`.
 
-```text
-HERMES execution
-   |
-   +-- manifest.json      hermes.run_manifest.v1
-   +-- telemetry.jsonl
-   +-- artifacts/
-   +-- logs/
-   |
-   v
-ATLAS v0.1.0
-   +-- structural validation
-   +-- timeline reconstruction
-   +-- artifact/hash inspection
-   +-- provenance presentation
-```
+## Releases
 
-ATLAS does not infer scientific meaning from an artifact merely because HERMES recorded it. Project-specific scientific visualization adapters, when required, remain a separate NEXUS integration concern.
-
-## Interface rule
-
-Cross-project behavior lives under `integration/` and communicates using versioned contracts. An adapter may:
-
-1. invoke a producer's documented public/core interface;
-2. translate a producer artifact into a versioned NEXUS contract;
-3. translate a contract into a consumer's documented input format; or
-4. apply an explicit scenario policy whose assumptions are stored with the output.
-
-An adapter must **not** reimplement a sibling model and present the result as if the sibling had executed.
-
-## Versioned contracts
-
-Current v1 contracts cover stellar systems, habitability, semantic culture profiles, EDEN initialization, society state, stochastic events, tactical state, communication state, and trajectory requests. Schemas are stored in `integration/contracts/`.
-
-Schema versioning is independent from project versioning. A project can advance without changing a contract when its emitted/consumed interface remains compatible.
-
-## ETHOS-to-EDEN boundary
-
-ETHOS produces descriptive textual measurements. EDEN consumes simulation parameters. There is no scientifically privileged direct mapping between those domains, so NEXUS requires a separate mapping-policy file. The example policy is deliberately labelled a scenario transform rather than an estimator.
-
-The chain is therefore:
-
-```text
-ETHOS results
-   ↓
-semantic_culture_profile.v1
-   ↓
-explicit mapping policy
-   ↓
-eden_initialization.v1
-   ↓
-generic EDEN TOML runner configuration
-```
-
-This keeps the assumption visible and reproducible.
-
-## Release boundary
-
-`integration/` belongs to NEXUS, not to any standalone project release. Release tooling validates that neither `integration/` nor historical project-local `integrations/` directories appear inside generated project ZIPs.
-
-For public GitHub releases, the append-only publisher creates isolated synthetic tag commits from standalone trees so GitHub's automatic source archives are project-only as well. Established release tags are never deleted or retargeted by current tooling.
+The release of a project has its folder and the license. The packager rejects integration code inside a ZIP. The publisher creates a commit with only that project for each tag, so the source archives of GitHub contain nothing else. Published tags never move. [RELEASES.md](RELEASES.md) has the rules.

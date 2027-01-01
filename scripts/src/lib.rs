@@ -38,7 +38,10 @@ pub const LOCAL_STATE: [&str; 13] = [
 
 /// Root of the repository that this crate was built from.
 pub fn repository_root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
+    // Cargo sets the variable again when it runs the program. That value is right
+    // even if several checkouts share one build directory.
+    std::env::var_os("CARGO_MANIFEST_DIR")
+        .map_or_else(|| PathBuf::from(env!("CARGO_MANIFEST_DIR")), PathBuf::from)
         .parent()
         .expect("the crate lives in scripts/")
         .to_path_buf()

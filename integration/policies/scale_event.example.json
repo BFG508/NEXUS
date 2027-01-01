@@ -1,0 +1,8 @@
+{
+  "policy_id": "nexus.scale_event.example.v1",
+  "description": "Explicit meaning of two SCALE rolls. It is a scenario choice, not a damage model. Roll integrity_delta=0-4d6 and delta_v_delta=0-2d10.",
+  "event_type": "attrition",
+  "asset_ids": ["A-001"],
+  "modifier_rolls": {"integrity_delta": "integrity_delta", "delta_v_delta": "delta_v_delta"},
+  "severity": {"roll": "integrity_delta", "per_unit": 0.04}
+}

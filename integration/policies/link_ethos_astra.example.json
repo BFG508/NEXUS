@@ -1,0 +1,26 @@
+{
+  "policy_id": "nexus.link.ethos_astra.example.v1",
+  "description": "The semantic shift sets the mass of an invented star. This is a scenario choice, not a scientific relation.",
+  "from": "ETHOS",
+  "to": "ASTRA",
+  "comparison": {
+    "reference": "ancient",
+    "target": "enlightenment"
+  },
+  "template": {
+    "seed": 42,
+    "mass_solar": 1.0,
+    "num_planets": 4
+  },
+  "values": [
+    {
+      "source": "/payload/concepts/*/semantic_shift",
+      "reduce": "mean",
+      "offset": 0.8,
+      "minimum": 0.5,
+      "maximum": 2.0,
+      "target": "/mass_solar",
+      "units": "cosine distance to solar masses"
+    }
+  ]
+}

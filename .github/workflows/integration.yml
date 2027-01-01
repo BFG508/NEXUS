@@ -32,11 +32,12 @@ on:
       - 'SCALE/**'
       - 'SPARTAN/**'
       - '.github/workflows/integration.yml'
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
   contracts:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
@@ -59,15 +60,172 @@ jobs:
         run: |
           cargo build --locked --manifest-path integration/Cargo.toml
           cargo build --locked --manifest-path AEGIS/Cargo.toml
-          go -C HERMES run ./cmd/hermes run --runs-dir "${RUNNER_TEMP}/hermes-runs" --run-id integration-ci ../integration/scenarios/hermes_v0.1_smoke.yaml
-          go -C HERMES run ./cmd/hermes inspect "${RUNNER_TEMP}/hermes-runs/integration-ci"
+          go -C HERMES run ./src/hermes run --runs-dir "${RUNNER_TEMP}/hermes-runs" --run-id integration-ci ../integration/scenarios/hermes_v0.1_smoke.yaml
+          go -C HERMES run ./src/hermes inspect "${RUNNER_TEMP}/hermes-runs/integration-ci"
       - name: Build and check the standalone release assets
         run: |
           cargo run --locked --quiet --manifest-path scripts/Cargo.toml -- package all
           cargo run --locked --quiet --manifest-path scripts/Cargo.toml -- check-isolation
 
+  other-systems:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo test --locked --manifest-path integration/Cargo.toml
+
+  native-events:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.22.x'
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: sbt
+      - uses: sbt/setup-sbt@v1
+      - run: sudo apt-get update && sudo apt-get install -y gnucobol
+      - name: SCALE, SPARTAN, BEAM and AEGIS with their real programs
+        run: go -C HERMES run ./src/hermes run --runs-dir "${RUNNER_TEMP}/runs" --run-id events ../integration/scenarios/native_events.yaml
+      - if: failure()
+        run: tail -n 50 "${RUNNER_TEMP}"/runs/events/logs/*.log
+
+  # Every project, with its real program.
+  native-chain:
+    needs: atlas-hermes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      GKSwstype: '100'
+      NEXUS_ATLAS: ${{ github.workspace }}/atlas-program/atlas
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v4
+        with:
+          name: atlas-linux
+          path: atlas-program
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.22.x'
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: sbt
+      - uses: sbt/setup-sbt@v1
+      - run: sudo apt-get update && sudo apt-get install -y gnucobol
+      - uses: julia-actions/setup-julia@v2
+        with:
+          version: '1.10'
+      - uses: julia-actions/cache@v2
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          r-version: '4.3.3'
+          use-public-rspm: true
+      - uses: matlab-actions/setup-matlab@v3
+        with:
+          release: R2024a
+      - name: Restore R environment
+        working-directory: GAIA
+        run: |
+          Rscript -e 'install.packages("renv", repos="https://cloud.r-project.org")'
+          Rscript -e 'renv::restore(prompt=FALSE)'
+      - name: Restore Julia environments
+        run: for project in ASTRA EDEN ETHOS; do julia --project=$project -e 'using Pkg; Pkg.instantiate()'; done
+      - name: Build HERMES
+        run: go -C HERMES build -o "${RUNNER_TEMP}/hermes" ./src/hermes
+      - name: ASTRA to GAIA and ETHOS to EDEN
+        run: '"${RUNNER_TEMP}/hermes" run --runs-dir "${RUNNER_TEMP}/runs" --run-id models integration/scenarios/native_models.yaml'
+      # On GitHub, only the MATLAB session of its own action has a license. That
+      # session starts the chain and runs every "matlab -batch" command of it. The
+      # "matlab" of bin/ hands over the command and waits for the result.
+      - name: Write the steps that need MATLAB
+        run: |
+          mkdir -p "${RUNNER_TEMP}/bin" "${RUNNER_TEMP}/matlab"
+          cat > "${RUNNER_TEMP}/bin/matlab" <<'EOF'
+          #!/usr/bin/env bash
+          set -euo pipefail
+          [ "$1" = -batch ]
+          job="$(mktemp "${RUNNER_TEMP}/matlab/XXXXXXXX")"
+          printf '%s' "$2" > "$job"
+          mv "$job" "$job.request"
+          until [ -f "$job.status" ]; do sleep 0.2; done
+          cat "$job.output"
+          exit "$(cat "$job.status")"
+          EOF
+          chmod +x "${RUNNER_TEMP}/bin/matlab"
+          cat > "${RUNNER_TEMP}/chain.sh" <<'EOF'
+          set -euo pipefail
+          export PATH="${RUNNER_TEMP}/bin:${PATH}"
+          "${RUNNER_TEMP}/hermes" run --runs-dir "${RUNNER_TEMP}/runs" --run-id chain integration/scenarios/native_chain.yaml
+          chmod +x "$NEXUS_ATLAS"
+          "$NEXUS_ATLAS" validate "${RUNNER_TEMP}/runs/chain"
+          "$NEXUS_ATLAS" artifacts --verify "${RUNNER_TEMP}/runs/chain"
+          cargo test --locked --manifest-path integration/Cargo.toml --test native_pairs -- --ignored --nocapture
+          EOF
+          cat > "${RUNNER_TEMP}/serveChain.m" <<'EOF'
+          function serveChain()
+          % MATLAB changes the library path, and the other programs need the original.
+          system(['(env -u LD_LIBRARY_PATH bash "$RUNNER_TEMP/chain.sh"; echo $? > "$RUNNER_TEMP/chain.tmp"; ' ...
+              'mv "$RUNNER_TEMP/chain.tmp" "$RUNNER_TEMP/chain.status") > "$RUNNER_TEMP/chain.log" 2>&1 &']);
+          temp = getenv('RUNNER_TEMP');
+          finished = fullfile(temp, 'chain.status');
+          while ~isfile(finished)
+              requests = dir(fullfile(temp, 'matlab', '*.request'));
+              for k = 1:numel(requests)
+                  request = fullfile(requests(k).folder, requests(k).name);
+                  answer(request, erase(request, '.request'));
+              end
+              pause(0.2);
+          end
+          fprintf('%s', fileread(fullfile(temp, 'chain.log')));
+          assert(str2double(fileread(finished)) == 0, 'The chain failed.');
+          end
+
+          function answer(request, job)
+          command = fileread(request);
+          delete(request);
+          status = 0;
+          try
+              output = evalc(command);
+          catch problem
+              output = getReport(problem, 'extended', 'hyperlinks', 'off');
+              status = 1;
+          end
+          writelines(string(output), [job '.output']);
+          writelines(string(status), [job '.tmp']);
+          movefile([job '.tmp'], [job '.status']);
+          end
+          EOF
+      - name: One chain with every project, ATLAS reads it, and then every pair
+        uses: matlab-actions/run-command@v3
+        with:
+          command: addpath(getenv('RUNNER_TEMP')); serveChain
+      - if: failure()
+        run: tail -n 50 "${RUNNER_TEMP}"/runs/*/logs/*.log
+
   atlas-hermes:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     container: swift:6.0.3
     timeout-minutes: 30
     steps:
@@ -81,7 +239,12 @@ jobs:
       - name: Build HERMES and ATLAS on Linux
         run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
-          go -C HERMES build -o "${RUNNER_TEMP}/hermes" ./cmd/hermes
-          swift build --package-path ATLAS
+          go -C HERMES build -o "${RUNNER_TEMP}/hermes" ./src/hermes
+          swift build --static-swift-stdlib --package-path ATLAS
       - name: Verify successful runs, preparation failures and malformed manifests
         run: cargo run --locked --quiet --manifest-path scripts/Cargo.toml -- check-hermes-atlas --hermes "${RUNNER_TEMP}/hermes" --atlas ATLAS/.build/debug/atlas
+      - uses: actions/upload-artifact@v4
+        with:
+          name: atlas-linux
+          path: ATLAS/.build/debug/atlas
+          retention-days: 1

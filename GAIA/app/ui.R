@@ -7,18 +7,15 @@ library(plotly)
 
 ui <- fluidPage(
   # Dark space theme
-  theme = "css/styles.css",
-
-  # Load custom JS for the system boot sequence in the console
-  tags$head(
-    tags$script(src = "js/custom_scripts.js")
-  ),
+  theme = "styles.css",
+  tags$head(tags$link(rel = "icon", type = "image/svg+xml", href = "brand/logo.svg")),
 
   titlePanel(
     windowTitle = "G.A.I.A. Simulator",
     title = div(
       img(
-        src = "img/gaia_logo.png",
+        src = "brand/logo.svg",
+        alt = "GAIA logo",
         height = "50px",
         style = "margin-right: 15px;"
       ),
@@ -28,18 +25,17 @@ ui <- fluidPage(
 
   sidebarLayout(
     sidebarPanel(
-      h3("Mission Parameters"),
-      p("Adjust filters to scan for specific planetary conditions."),
+      h3("Filters"),
 
       sliderInput(
         inputId = "esi_threshold",
-        label = "Minimum Earth Similarity Index (ESI):",
-        min = 0, max = 1, value = 0.75, step = 0.05
+        label = "Minimum Earth Similarity Index (ESI)",
+        min = 0, max = 1, value = 0.5, step = 0.05
       ),
 
       selectInput(
         inputId = "biosphere_filter",
-        label = "Thermal class:",
+        label = "Thermal class",
         choices = c(
           "All",
           "Mesophile (Earth-like)",
@@ -72,43 +68,43 @@ ui <- fluidPage(
     ),
 
     mainPanel(
-      h3("Telemetry Output"),
+      h3("Planets"),
 
       tabsetPanel(
         type = "tabs",
         tabPanel(
-          title = "Planetary Database",
+          title = "Table",
           br(),
           DTOutput("planet_table")
         ),
         tabPanel(
-          title = "Habitability Distribution",
+          title = "ESI and distance",
           br(),
           # Increased height to fit all layout elements correctly
           plotlyOutput("habitability_plot", height = "640px")
         ),
         tabPanel(
-          title = "Drake Extrapolation",
+          title = "Drake equation",
           br(),
-          h4("The Great Filter Simulation"),
+          h4("Civilizations that we could detect"),
           p(
-            "Adjust biological and sociological bottlenecks to estimate ",
-            "active communicative civilizations."
+            "The other factors of the equation are fixed. The README of GAIA ",
+            "lists their values. The result is an exercise, not a measurement."
           ),
           br(),
           sliderInput(
             inputId = "drake_fl",
-            label = "Fraction where life emerges (fl):",
+            label = "Planets where life appears (fl)",
             min = 0, max = 1, value = 0.1, step = 0.01
           ),
           sliderInput(
             inputId = "drake_fi",
-            label = "Fraction evolving intelligence (fi):",
+            label = "Living planets that evolve intelligence (fi)",
             min = 0, max = 1, value = 0.01, step = 0.01
           ),
           hr(),
-          h3("Estimated Active Civilizations (N):"),
-          h2(textOutput("drake_result"), style = "color: #45a29e;")
+          h3("Estimated civilizations in the Milky Way (N)"),
+          h2(textOutput("drake_result"))
         )
       )
     )

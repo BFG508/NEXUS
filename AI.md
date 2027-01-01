@@ -14,12 +14,12 @@ This document collects the shared instructions for **NEXUS**. Read it in full be
 
 | Area | Place |
 | --- | --- |
-| Eleven independent projects, each with its own `README.md` and `VERSION` | `AEGIS/` (Rust), `ASTRA/`, `EDEN/`, `ETHOS/` (Julia), `ATLAS/` (Swift), `BEAM/` (Python), `GAIA/` (R), `HERMES/` (Go), `LEVI/` (MATLAB), `SCALE/` (Scala), `SPARTAN/` (COBOL and Python) |
-| Contracts, adapters, policies and scenarios between projects | [integration/](integration/README.md) |
-| Packaging, release and structure checks | [scripts/](scripts/README.md) |
+| Eleven independent projects, each with its own `README.md` and `VERSION` | `AEGIS/` (Rust), `ASTRA/`, `EDEN/`, `ETHOS/` (Julia), `ATLAS/` (Swift), `BEAM/` (Python), `GAIA/` (R), `HERMES/` (Go), `LEVI/` (MATLAB), `SCALE/` (Scala), `SPARTAN/` (COBOL and Rust) |
+| Contracts, adapters, policies and scenarios between projects | [integration/](docs/INTEGRATION.md) |
+| Packaging, release and structure checks | [scripts/](docs/CI_CHECKS.md#repository-tools) |
 | Architecture and ownership of each domain | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) |
 | Map from changed files to checks | [docs/CI_CHECKS.md](docs/CI_CHECKS.md) |
-| Audit, open defects and the plan for 1.0 | [docs/ROADMAP_1_0.md](docs/ROADMAP_1_0.md) |
+| Audit and scope of each 1.0 | [docs/AUDIT_1_0.md](docs/AUDIT_1_0.md) |
 | Release rules | [docs/RELEASES.md](docs/RELEASES.md) |
 | Vendored anti-slop skills | `submodules/skills/` |
 
@@ -53,7 +53,9 @@ The interface skills only apply to the GAIA dashboard and the ATLAS app. If the 
 - Run `git status --short` before you edit. Keep changes that are not yours.
 - Commit, push, tag or publish only when the owner asks.
 - Keep each change inside its project, unless it changes a contract in `integration/` or a rule of the whole repository. Projects never import the code of another project.
-- Repository tools and integration code, in `scripts/` and `integration/`, are written in Rust. Python only belongs inside BEAM and SPARTAN.
+- Repository tools and integration code, in `scripts/` and `integration/`, are written in Rust. Python only belongs inside BEAM.
+- `unsafe` is forbidden in every `.rs` file. Each `Cargo.toml` has `unsafe_code = "forbid"`, and nobody removes it.
+- Keep the projects working on Linux, Windows and macOS, and the interfaces from 320 pixels of width. State the oldest supported version of each language and test it.
 - There is one `.gitignore` and one `LICENSE`, both at the root. `nexus-tools preflight` rejects others inside the projects.
 - Never stage local assistant, cloud, environment, cache, binary or release output directories.
 - A test for a bug must fail with the code before the fix.
@@ -78,7 +80,7 @@ The interface skills only apply to the GAIA dashboard and the ATLAS app. If the 
 6. Report the commands, their results and the checks that did not run. A syntax check, a fixture, a mock or a skipped test is not native, runtime or interface validation. GitHub is not the first place to test code.
 7. After an authorized push, verify the GitHub results of that commit before publishing. An earlier success only counts for unchanged inputs.
 
-Validate ATLAS on Linux. Parsing the SwiftUI sources does not prove that the app compiles or looks right. Do not require macOS or claim that evidence.
+Validate ATLAS on Linux. Parsing the SwiftUI sources does not prove that the app compiles or looks right. The `macos` job of CI compiles it.
 
 ## Maintaining this guide
 

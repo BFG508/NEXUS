@@ -2,7 +2,22 @@
 
 All notable changes to ATLAS are documented here.
 
-## [0.1.1] - 2026-09-21
+## [1.0.0] - 2026-12-24
+
+### Added
+
+- Tests that run the built `atlas` program: exit codes, output, artifact checks and manifests from later HERMES releases.
+- On macOS, tests that draw every section of the application, light and dark, in a small and a large window.
+- The README states what 1.x keeps compatible.
+
+### Changed
+
+- The folders are `src/`, `tests/` and `examples/`, like in the other projects.
+- The macOS application is declared experimental. The library and the command line are the stable part of ATLAS.
+- The application fits smaller windows, and its texts can be selected. It opens in front of the other windows, with its menu and a visible Open Run button.
+- ATLAS builds with Swift 5.9 or newer.
+
+## [0.1.1] - 2026-12-15
 
 ### Fixed
 

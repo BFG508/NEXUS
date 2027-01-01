@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-64 -64 128 128" role="img" aria-label="ETHOS">
+  <rect x="-64" y="-64" width="128" height="128" rx="28" fill="#1d1511"/>
+  <path fill="none" d="M-48,-46V46H48" stroke="#5d4a3f" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path fill="none" d="M-38,30C-22,2 6,16 34,-32" stroke="#84553c" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="1 9"/><circle cx="-36" cy="27" r="5" fill="#724a34"/><circle cx="-14" cy="9" r="7.2" fill="#a16748"/><circle cx="10" cy="1" r="9.4" fill="#d98a5f"/><circle cx="34" cy="-32" r="11.6" fill="#f7efe6"/><circle cx="-28" cy="-26" r="3.5" fill="#5d4a3f"/><circle cx="-10" cy="-32" r="3.5" fill="#5d4a3f"/><circle cx="34" cy="26" r="3.5" fill="#5d4a3f"/><circle cx="18" cy="34" r="3.5" fill="#5d4a3f"/>
+</svg>

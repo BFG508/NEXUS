@@ -1,0 +1,35 @@
+{
+  "policy_id": "nexus.link.ethos_eden.example.v1",
+  "description": "A larger semantic shift makes the genomes mutate more often. The command ethos-to-eden has a mapping per concept. This is a scenario choice, not a scientific relation.",
+  "from": "ETHOS",
+  "to": "EDEN",
+  "comparison": {
+    "reference": "ancient",
+    "target": "enlightenment"
+  },
+  "template": {
+    "simulation": {
+      "population_size": 120,
+      "generations": 40,
+      "seed": 42,
+      "mutation_rate": 0.002
+    },
+    "initial_doctrine_fractions": {
+      "Egoist": 0.25,
+      "Altruist": 0.25,
+      "Utilitarian": 0.25,
+      "StrictReciprocal": 0.25
+    }
+  },
+  "values": [
+    {
+      "source": "/payload/concepts/*/semantic_shift",
+      "reduce": "mean",
+      "scale": 0.01,
+      "minimum": 0,
+      "maximum": 0.02,
+      "target": "/simulation/mutation_rate",
+      "units": "cosine distance to probability per generation"
+    }
+  ]
+}

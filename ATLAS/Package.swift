@@ -9,17 +9,22 @@ var products: [Product] = [
 var targets: [Target] = [
     .target(
         name: "ATLASCore",
-        path: "Sources/Core"
+        path: "src/core"
     ),
     .executableTarget(
         name: "ATLASCLI",
         dependencies: ["ATLASCore"],
-        path: "Sources/ATLASCLI"
+        path: "src/cli"
     ),
     .testTarget(
         name: "ATLASCoreTests",
         dependencies: ["ATLASCore"],
-        path: "Tests/CoreTests"
+        path: "tests/core"
+    ),
+    .testTarget(
+        name: "ATLASCLITests",
+        dependencies: ["ATLASCLI"],
+        path: "tests/cli"
     ),
 ]
 
@@ -29,7 +34,14 @@ targets.append(
     .executableTarget(
         name: "ATLASApp",
         dependencies: ["ATLASCore"],
-        path: "Sources/ATLASApp"
+        path: "src/app"
+    )
+)
+targets.append(
+    .testTarget(
+        name: "ATLASAppTests",
+        dependencies: ["ATLASApp"],
+        path: "tests/app"
     )
 )
 #endif

@@ -1,0 +1,28 @@
+{
+  "policy_id": "nexus.link.levi_spartan.example.v1",
+  "description": "The transfer spends the delta-v margin of the asset. This is a scenario choice, not a scientific relation.",
+  "from": "LEVI",
+  "to": "SPARTAN",
+  "template": {
+    "assets": [
+      {
+        "type": "SCOUT",
+        "id": "A-001",
+        "integrity": 100,
+        "delta_v": 500
+      }
+    ]
+  },
+  "values": [
+    {
+      "source": "/total_delta_v_km_s",
+      "scale": -100,
+      "offset": 10000,
+      "minimum": 0,
+      "maximum": 99999,
+      "round": true,
+      "target": "/assets/0/delta_v",
+      "units": "km/s to SPARTAN delta-v units"
+    }
+  ]
+}

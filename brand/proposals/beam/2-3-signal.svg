@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-64 -64 128 128" role="img" aria-label="BEAM">
+  <rect x="-64" y="-64" width="128" height="128" rx="28" fill="#12180c"/>
+  <circle cx="-36" cy="36" r="9" fill="#f7efe6"/><path fill="none" d="M-27.97,11.27A26,26 0 0 1 -11.27,27.97" stroke="#b9ec3f" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/><path fill="none" d="M-19.52,-4.8A44,44 0 0 1 4.8,19.52" stroke="#98c235" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/><path fill="none" d="M-8.82,-19.73A62,62 0 0 1 19.73,8.82" stroke="#76972b" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/><path fill="none" d="M4,-33.28A80,80 0 0 1 33.28,-4" stroke="#556d20" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

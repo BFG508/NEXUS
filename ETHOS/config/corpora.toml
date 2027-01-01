@@ -17,7 +17,7 @@ edition = "Synthetic fixture v1"
 genre = "didactic prose"
 source = "generated for tests and demonstration"
 license = "MIT; synthetic fixture generated for this repository"
-path = "data/raw/ancient/synthetic_ancient_01.txt"
+path = "data/raw/synthetic_ancient_01.txt"
 sha256 = "526401ffb9fa5a4ef19d9efd5742c6b7f4b7a19304e188b9be0d831e75740837"
 
 [[documents]]
@@ -36,7 +36,7 @@ edition = "Synthetic fixture v1"
 genre = "didactic prose"
 source = "generated for tests and demonstration"
 license = "MIT; synthetic fixture generated for this repository"
-path = "data/raw/ancient/synthetic_ancient_02.txt"
+path = "data/raw/synthetic_ancient_02.txt"
 sha256 = "089686550eb4e64f239e2cdf86888f7aeb0fd61d39c7d11552b2d70fcf95256a"
 
 [[documents]]
@@ -55,7 +55,7 @@ edition = "Synthetic fixture v1"
 genre = "philosophical prose"
 source = "generated for tests and demonstration"
 license = "MIT; synthetic fixture generated for this repository"
-path = "data/raw/enlightenment/synthetic_enlightenment_01.txt"
+path = "data/raw/synthetic_enlightenment_01.txt"
 sha256 = "292d34f5b11fde1bbf39ceac1cc7464d55bad70c0f56af86a8997e18c469a6e3"
 
 [[documents]]
@@ -74,7 +74,7 @@ edition = "Synthetic fixture v1"
 genre = "philosophical prose"
 source = "generated for tests and demonstration"
 license = "MIT; synthetic fixture generated for this repository"
-path = "data/raw/enlightenment/synthetic_enlightenment_02.txt"
+path = "data/raw/synthetic_enlightenment_02.txt"
 sha256 = "5712c4b91e70d882c8d2356b44997d86c523e31aeafc156fc465146691a0c3f9"
 
 [[documents]]
@@ -93,7 +93,7 @@ edition = "Synthetic fixture v1"
 genre = "speculative prose"
 source = "generated for tests and demonstration"
 license = "MIT; synthetic fixture generated for this repository"
-path = "data/raw/speculative/synthetic_speculative_01.txt"
+path = "data/raw/synthetic_speculative_01.txt"
 sha256 = "d1b4caaea6dc085bd973294f727015dd0611db0261218fdd8a10f51deef9ef07"
 
 [[documents]]
@@ -112,5 +112,5 @@ edition = "Synthetic fixture v1"
 genre = "speculative prose"
 source = "generated for tests and demonstration"
 license = "MIT; synthetic fixture generated for this repository"
-path = "data/raw/speculative/synthetic_speculative_02.txt"
+path = "data/raw/synthetic_speculative_02.txt"
 sha256 = "c9786f5b06da7ed2c7d66f3de3b4341c21c28a59c07b7e3b03eeb6013978fcf4"

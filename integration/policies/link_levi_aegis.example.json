@@ -1,0 +1,31 @@
+{
+  "policy_id": "nexus.link.levi_aegis.example.v1",
+  "description": "The unit works in the transfer. Every km/s of total delta-v adds 100 hours to the mission. This is a scenario choice, not a scientific relation.",
+  "from": "LEVI",
+  "to": "AEGIS",
+  "template": {
+    "name": "nexus.link.levi_aegis.example.v1",
+    "mission_hours": 24.0,
+    "architecture": "series",
+    "monte_carlo_runs": 20000,
+    "seed": 42,
+    "components": [
+      {
+        "id": "unit",
+        "distribution": "exponential",
+        "failure_rate_per_hour": 0.0001,
+        "repair_rate_per_hour": 0.01
+      }
+    ]
+  },
+  "values": [
+    {
+      "source": "/total_delta_v_km_s",
+      "scale": 100,
+      "minimum": 24,
+      "maximum": 10000,
+      "target": "/mission_hours",
+      "units": "km/s to hours"
+    }
+  ]
+}

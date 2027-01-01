@@ -1,3 +1,5 @@
+<p><img src="brand/logo.svg" alt="HERMES logo" width="96"></p>
+
 # HERMES
 
 **Heterogeneous Execution & Runtime Manager for Ecosystem Simulations**
@@ -70,24 +72,15 @@ ASTRA / GAIA / ETHOS / EDEN / SCALE / SPARTAN / BEAM / LEVI / ...
 
 ```text
 HERMES/
-├── cmd/hermes/                 CLI entry point
-├── internal/
-│   ├── artifact/               Artifact checksums and metadata
-│   ├── executor/               Context-aware process execution
-│   ├── graph/                  DAG validation and planning
-│   ├── manifest/               Run-manifest model and persistence
-│   ├── reproducibility/        Scenario hashes, fingerprints, provenance
-│   ├── runner/                 End-to-end execution engine
-│   ├── scenario/               Scenario v1 parser and validation
-│   ├── telemetry/              JSONL lifecycle events
-│   └── workspace/              Run-directory construction
-├── pkg/protocol/               Public status constants
-├── scenarios/                  Standalone examples
-├── tests/                      Black-box execution tests
-├── CHANGELOG.md
+├── README.md, CHANGELOG.md, VERSION
 ├── go.mod
-├── VERSION
-└── README.md
+├── brand/logo.svg
+├── src/                        Each test is next to its code
+│   ├── hermes/                 Command line
+│   ├── scenario/               Scenario v1: parser, validation and order of the steps
+│   ├── runner/                 Execution of the steps and their processes
+│   └── journal/                What a run leaves: manifest, telemetry, hashes, provenance
+└── examples/                   Scenarios that need no other project
 ```
 
 ## Scenario v1
@@ -122,7 +115,40 @@ steps:
     timeout_seconds: 10
 ```
 
-Step names must contain only letters, numbers, `.`, `_`, or `-`.
+### Scenario fields
+
+A scenario is a JSON object, or a YAML document that uses only the syntax described below. A `.json` extension or a first character `{` selects JSON.
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `version` | integer | yes | Always 1 |
+| `name` | text | yes | Name of the scenario |
+| `seed` | 64-bit signed integer | no, 0 | Seed given to the steps as `${SEED}` |
+| `working_directory` | text | no, the directory of the scenario | Directory where the steps run. A relative path starts at the scenario |
+| `steps` | map of steps | yes, at least one | The key is the name of the step |
+
+| Step field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `command` | text | yes | Program to run. It is not passed to a shell |
+| `args` | list of text | no | Arguments |
+| `depends_on` | list of step names | no | Steps that must succeed first |
+| `timeout_seconds` | integer, 0 or more | no | Time limit. 0 means no limit |
+| `env` | map of text | no | Variables added to the environment of HERMES |
+| `artifacts` | list of paths | no | Files that must exist when the step ends. A relative path starts at the working directory |
+
+Step names use letters, digits, `.`, `_` and `-`, and cannot be `.` or `..`. Dependencies cannot repeat, be unknown or form a cycle. Unknown and repeated fields are errors.
+
+`command`, `args`, `env` and `artifacts` expand `${NAME}`. The names that HERMES defines are in the table of variables below. `working_directory` can use `${SCENARIO_DIR}` and `${SEED}`. Any other name comes from the environment, and an unknown name fails the step, or the whole run for `working_directory`.
+
+Steps run one at a time. Among the steps that are ready, the order is alphabetical.
+
+#### YAML subset
+
+- Indentation is exactly 0, 2, 4 or 6 spaces. Tabs are errors.
+- Lists are blocks of `- value` or one line `[a, "b, c"]`. An item cannot be empty. JSON accepts empty arguments.
+- Values are plain, single-quoted or double-quoted. Double quotes use the escapes of Go and JSON.
+- A `#` at the start of a line or after a space begins a comment.
+- Block text (`|`, `>`), anchors, aliases, tags and inline maps are errors. Quote a value that starts with one of their characters.
 
 ### Supported runtime variables
 
@@ -161,12 +187,48 @@ A successful or failed run is preserved as:
 
 Declared artifacts are not silently invented or copied from arbitrary locations. HERMES verifies that each declared path exists after the step, records its absolute path, size, and SHA-256 digest, and fails the step if a required declared artifact is missing.
 
+## Run manifest v1
+
+`manifest.json` has the schema name `hermes.run_manifest.v1`. HERMES replaces the file atomically after every step, so a reader never sees half a document. Times are RFC 3339 in UTC. Hashes are SHA-256 in lowercase hexadecimal. Paths are absolute.
+
+| Field | Meaning |
+| --- | --- |
+| `schema` | `hermes.run_manifest.v1` |
+| `hermes_version` | Version that wrote the file |
+| `run_id` | Name of the run and of its directory |
+| `run_fingerprint` | SHA-256 of `<scenario sha256>:<seed>`. Equal for runs of the same scenario and seed |
+| `status` | `running`, `succeeded` or `failed` |
+| `scenario` | `name`, `path`, `sha256` and the effective `seed` |
+| `working_directory` | Directory where the steps ran |
+| `runtime` | `go_version`, `os`, `arch` and, inside a Git checkout, `git_commit` and `git_dirty` |
+| `started_at`, `finished_at` | `finished_at` is absent while the run is active |
+| `telemetry_path` | Path of `telemetry.jsonl` |
+| `steps` | One record per step, in execution order |
+
+| Step field | Present | Meaning |
+| --- | --- | --- |
+| `name` | always | Name of the step |
+| `status` | always | `pending`, `running`, `succeeded`, `failed` or `blocked` |
+| `depends_on` | if any | Direct dependencies |
+| `command`, `args`, `environment_overrides` | once prepared | Values after expansion |
+| `started_at`, `finished_at` | if attempted | Includes the preparation before the process starts |
+| `duration_ms` | if not 0 | Whole milliseconds between both times |
+| `exit_code` | if the process started | Exit code of the process |
+| `timed_out` | if true | The time limit ended the step |
+| `stdout_log`, `stderr_log` | once prepared | Paths of the logs |
+| `artifacts` | if declared | `path`, `size_bytes` and `sha256` of each file |
+| `error` | if failed or blocked | Explanation for a person. Its text may change |
+
+The manifest stores expanded arguments and the values of `env`. Do not put secrets in either: leave them in the environment of HERMES, which the manifest does not record.
+
+`telemetry.jsonl` has one JSON object per line with `timestamp`, `run_id`, `state` and, when they apply, `step` and `message`.
+
 ## Reproducibility model
 
 HERMES distinguishes between:
 
-- **run ID** — unique identifier for one concrete execution;
-- **run fingerprint** — deterministic SHA-256-derived identifier based on the scenario content hash and effective seed.
+- **run ID**: unique identifier for one concrete execution;
+- **run fingerprint**: deterministic SHA-256-derived identifier based on the scenario content hash and effective seed.
 
 Repeated runs of the same scenario and seed therefore receive different run IDs but the same fingerprint. The manifest also records:
 
@@ -187,51 +249,61 @@ Build and test:
 
 ```bash
 go test ./...
-go build ./cmd/hermes
+go build ./src/hermes
 ```
 
 Show the version:
 
 ```bash
-go run ./cmd/hermes version
+go run ./src/hermes version
 ```
 
 Validate a scenario:
 
 ```bash
-go run ./cmd/hermes validate scenarios/minimal.yaml
+go run ./src/hermes validate examples/minimal.yaml
 ```
 
 Show the execution plan without running anything:
 
 ```bash
-go run ./cmd/hermes plan scenarios/minimal.yaml
+go run ./src/hermes plan examples/minimal.yaml
 ```
 
 Execute a scenario:
 
 ```bash
-go run ./cmd/hermes run --runs-dir .hermes/runs scenarios/minimal.yaml
+go run ./src/hermes run --runs-dir .hermes/runs examples/minimal.yaml
 ```
 
 Override the scenario seed:
 
 ```bash
-go run ./cmd/hermes run --seed 1234 scenarios/minimal.yaml
+go run ./src/hermes run --seed 1234 examples/minimal.yaml
 ```
 
 Use a deterministic test/run name when needed:
 
 ```bash
-go run ./cmd/hermes run --run-id engineering-case-001 scenarios/minimal.yaml
+go run ./src/hermes run --run-id engineering-case-001 examples/minimal.yaml
 ```
 
 Inspect either a run directory or its manifest directly:
 
 ```bash
-go run ./cmd/hermes inspect .hermes/runs/<run-id>
-go run ./cmd/hermes inspect .hermes/runs/<run-id>/manifest.json
+go run ./src/hermes inspect .hermes/runs/<run-id>
+go run ./src/hermes inspect .hermes/runs/<run-id>/manifest.json
 ```
+
+Exit codes:
+
+| Code | Meaning |
+| --- | --- |
+| 0 | The command succeeded |
+| 1 | The scenario is invalid, the run failed or a file could not be read |
+| 2 | The command line is wrong |
+
+The text that the commands print is for people. Programs should read the manifest.
 
 ## NEXUS integration
 
@@ -274,27 +346,18 @@ Ctrl+C and SIGTERM stop the running step. The steps that have not run are record
 
 A HERMES scenario is executable configuration. `command` and `args` launch local processes with the current user's permissions. HERMES does **not** sandbox processes, enforce resource quotas, isolate containers, or authenticate scenario authors. Only run trusted scenarios.
 
-## Roadmap
+## Stability
 
-### v0.2.x
+HERMES 1.x keeps the Scenario v1 and run manifest v1 formats, the commands and the exit codes stable:
 
-- concurrent execution of independent DAG branches;
-- resumable runs;
-- richer retry policies;
-- optional artifact-copy/store policies;
-- HTTP status API and live telemetry transport.
+- A scenario that is valid in 1.0 stays valid, with the same meaning, in every 1.x release.
+- A 1.x release may add optional fields to a scenario or to a manifest. It never removes, renames or changes the type of a field. Readers of a manifest must ignore fields that they do not know.
+- Any other change needs a new format version, `version: 2` or `hermes.run_manifest.v2`, and a new major release.
+- The Go packages are not an interface.
 
-### v0.3.x
+CI runs the whole suite on Linux, Windows and macOS with the latest Go, and on Linux with Go 1.22. On Windows, a timeout or a signal stops only the direct child.
 
-- remote/distributed executors;
-- explicit resource requirements and scheduling;
-- pluggable execution backends.
-
-### v1.0.0
-
-- stable Scenario and Run Manifest contracts;
-- compatibility guarantees;
-- validated executor semantics across supported platforms.
+Concurrent branches, resumable runs, retries and remote execution are not part of 1.0.
 
 ## Limitations
 

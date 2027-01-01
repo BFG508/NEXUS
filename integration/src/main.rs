@@ -1,11 +1,13 @@
 //! Command line for the NEXUS adapters.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::str::FromStr;
 
 use nexus_integration::adapters;
 use nexus_integration::contracts::{self, Result};
+use nexus_integration::{link, record};
+use serde_json::Value;
 
 const USAGE: &str = "usage: nexus-adapters COMMAND ARGUMENTS
 
@@ -13,15 +15,23 @@ commands:
   validate CONTRACT...
   apply-scale-event TACTICAL EVENT OUTPUT
   beam-from-tactical TACTICAL OUTPUT [--frequency-hz HZ] [--python PROGRAM]
-  build-aegis-case TACTICAL COMMUNICATION POLICY OUTPUT
-  build-levi-request STELLAR COMMUNICATION OUTPUT
-      [--origin INDEX] [--target INDEX] [--minimum-gain GAIN]
+  build-aegis-case POLICY OUTPUT [--tactical FILE] [--communication FILE]
+      needs at least one of the two files
+  build-levi-request STELLAR OUTPUT [--origin INDEX] [--target INDEX]
+      [--communication FILE] [--minimum-gain GAIN]
   eden-export-state METRICS_CSV OUTPUT
   eden-initialization-to-config INITIALIZATION OUTPUT [--generations N] [--seed N]
   ethos-export-profile RESULTS_DIR REFERENCE TARGET OUTPUT
   ethos-to-eden PROFILE POLICY OUTPUT [--population-size N]
+  levi-transfer-request REQUEST GEOMETRY_POLICY OUTPUT
+  link POLICY INPUT OUTPUT [--seed N]
+      moves values from the output of one project to the input of another
+  record PROJECT RUN_DIRECTORY FILE...
+      writes a run record that ATLAS reads without HERMES
+  scale-rolls-to-event ROLLS POLICY OUTPUT [--event-id ID]
   spartan-snapshot SNAPSHOT OUTPUT [--pointing POLICY]
-  stellar-to-gaia-csv STELLAR OUTPUT";
+  stellar-to-gaia-csv STELLAR OUTPUT
+  tactical-to-spartan-import TACTICAL OUTPUT";
 
 const TACTICAL: &str = "nexus.tactical_state.v1";
 const COMMUNICATION: &str = "nexus.communication_state.v1";
@@ -66,6 +76,13 @@ impl Arguments {
             .map_err(|_| format!("invalid value for --{name}: {value:?}"))
     }
 
+    /// Optional contract file given as `--name FILE`.
+    fn contract(&mut self, name: &str, schema: &str) -> Result<Option<Value>> {
+        self.option::<PathBuf>(name)?
+            .map(|path| contracts::load(&path, schema))
+            .transpose()
+    }
+
     fn take<const N: usize>(&self) -> Result<[&Path; N]> {
         if let Some((name, _)) = self.options.first() {
             return Err(format!("unknown option --{name}\n\n{USAGE}"));
@@ -105,7 +122,7 @@ fn run(raw: &[String]) -> Result<()> {
             let frequency = arguments.option("frequency-hz")?.unwrap_or(1.0e9);
             let python: String = arguments
                 .option("python")?
-                .unwrap_or_else(|| "python3".into());
+                .unwrap_or_else(|| adapters::PYTHON.into());
             let [tactical, output] = arguments.take()?;
             let state = contracts::load(tactical, TACTICAL)?;
             contracts::write(
@@ -115,10 +132,12 @@ fn run(raw: &[String]) -> Result<()> {
             output
         }
         "build-aegis-case" => {
-            let [tactical, communication, policy, output] = arguments.take()?;
+            let tactical = arguments.contract("tactical", TACTICAL)?;
+            let communication = arguments.contract("communication", COMMUNICATION)?;
+            let [policy, output] = arguments.take()?;
             let case = adapters::build_aegis_case(
-                &contracts::load(tactical, TACTICAL)?,
-                &contracts::load(communication, COMMUNICATION)?,
+                tactical.as_ref(),
+                communication.as_ref(),
                 &contracts::read_json(policy)?,
             )?;
             contracts::write_text(output, &case)?;
@@ -130,10 +149,11 @@ fn run(raw: &[String]) -> Result<()> {
             let gain = arguments
                 .option("minimum-gain")?
                 .unwrap_or(adapters::NOMINAL_GAIN);
-            let [stellar, communication, output] = arguments.take()?;
+            let communication = arguments.contract("communication", COMMUNICATION)?;
+            let [stellar, output] = arguments.take()?;
             let request = adapters::build_levi_request(
                 &contracts::load(stellar, STELLAR)?,
-                &contracts::load(communication, COMMUNICATION)?,
+                communication.as_ref(),
                 origin,
                 target,
                 gain,
@@ -183,6 +203,60 @@ fn run(raw: &[String]) -> Result<()> {
             let state =
                 adapters::spartan_snapshot(&contracts::read_text(snapshot)?, pointing.as_ref())?;
             contracts::write(output, &state)?;
+            output
+        }
+        "levi-transfer-request" => {
+            let [request, policy, output] = arguments.take()?;
+            let transfer = adapters::levi_transfer_request(
+                &contracts::load(request, "nexus.trajectory_request.v1")?,
+                &contracts::read_json(policy)?,
+            )?;
+            contracts::write_text(output, &format!("{transfer:#}\n"))?;
+            output
+        }
+        "link" => {
+            let seed = arguments.option("seed")?;
+            let [policy, input, output] = arguments.take()?;
+            let linked = link::link(&contracts::read_json(policy)?, input, seed)
+                .map_err(|error| format!("{}: {error}", policy.display()))?;
+            contracts::write_text(output, &linked.text)?;
+            for value in &linked.moved {
+                println!(
+                    "{} {} -> {} {}{}",
+                    value.source,
+                    value.read,
+                    value.target,
+                    value.written,
+                    if value.limited { " (limited)" } else { "" }
+                );
+            }
+            output
+        }
+        "record" => {
+            if arguments.positional.len() < 3 || !arguments.options.is_empty() {
+                return Err(USAGE.into());
+            }
+            let files: Vec<PathBuf> = arguments.positional[2..].iter().map(Into::into).collect();
+            let run = Path::new(&arguments.positional[1]);
+            record::record(&arguments.positional[0], run, &files)?;
+            run
+        }
+        "scale-rolls-to-event" => {
+            let event_id: Option<String> = arguments.option("event-id")?;
+            let [rolls, policy, output] = arguments.take()?;
+            let event = adapters::scale_rolls_to_event(
+                &contracts::read_json(rolls)?,
+                &contracts::read_json(policy)?,
+                event_id.as_deref(),
+            )?;
+            contracts::write(output, &event)?;
+            output
+        }
+        "tactical-to-spartan-import" => {
+            let [tactical, output] = arguments.take()?;
+            let queue =
+                adapters::tactical_to_spartan_import(&contracts::load(tactical, TACTICAL)?)?;
+            contracts::write_text(output, &queue)?;
             output
         }
         "stellar-to-gaia-csv" => {

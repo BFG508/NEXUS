@@ -1,0 +1,21 @@
+{
+  "policy_id": "nexus.link.scale_astra.example.v1",
+  "description": "The first roll sets how many planets the system has. This is a scenario choice, not a scientific relation.",
+  "from": "SCALE",
+  "to": "ASTRA",
+  "template": {
+    "seed": 42,
+    "mass_solar": 1.0,
+    "num_planets": 4
+  },
+  "values": [
+    {
+      "source": "/rolls/0/total",
+      "minimum": 1,
+      "maximum": 12,
+      "round": true,
+      "target": "/num_planets",
+      "units": "points to planets"
+    }
+  ]
+}

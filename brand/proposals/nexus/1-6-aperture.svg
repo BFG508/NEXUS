@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-64 -64 128 128" role="img" aria-label="NEXUS">
+  <rect x="-64" y="-64" width="128" height="128" rx="28" fill="#14151a"/>
+  <path fill="#35c3e0" d="M0,-44L35.44,-23.54L16.77,-8.8L0.76,-18.92Z"/><path fill="#4fc46a" d="M38.11,-22L38.11,18.92L16,10.12L16.77,-8.8Z"/><path fill="#b9ec3f" d="M38.11,22L2.67,42.46L-0.76,18.92L16,10.12Z"/><path fill="#ffd257" d="M0,44L-35.44,23.54L-16.77,8.8L-0.76,18.92Z"/><path fill="#ff8a3c" d="M-38.11,22L-38.11,-18.92L-16,-10.12L-16.77,8.8Z"/><path fill="#f0569a" d="M-38.11,-22L-2.67,-42.46L0.76,-18.92L-16,-10.12Z"/><circle cx="0" cy="0" r="8" fill="#f7efe6"/>
+</svg>

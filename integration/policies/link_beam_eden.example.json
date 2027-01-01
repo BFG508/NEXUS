@@ -1,0 +1,32 @@
+{
+  "policy_id": "nexus.link.beam_eden.example.v1",
+  "description": "A better link lets every agent meet more agents per generation. This is a scenario choice, not a scientific relation.",
+  "from": "BEAM",
+  "to": "EDEN",
+  "template": {
+    "simulation": {
+      "population_size": 120,
+      "generations": 40,
+      "seed": 42,
+      "interactions_per_agent": 8
+    },
+    "initial_doctrine_fractions": {
+      "Egoist": 0.25,
+      "Altruist": 0.25,
+      "Utilitarian": 0.25,
+      "StrictReciprocal": 0.25
+    }
+  },
+  "values": [
+    {
+      "source": "/gains/*",
+      "reduce": "mean",
+      "scale": 8,
+      "minimum": 1,
+      "maximum": 8,
+      "round": true,
+      "target": "/simulation/interactions_per_agent",
+      "units": "normalized gain to interactions per generation"
+    }
+  ]
+}

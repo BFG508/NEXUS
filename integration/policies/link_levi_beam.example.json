@@ -1,0 +1,26 @@
+{
+  "policy_id": "nexus.link.levi_beam.example.v1",
+  "description": "A more expensive transfer moves the beam farther from its target. This is a scenario choice, not a scientific relation.",
+  "from": "LEVI",
+  "to": "BEAM",
+  "template": {
+    "frequency_hz": 1000000000.0,
+    "cases": [
+      {
+        "target_deg": 90.0,
+        "realized_angle_deg": 90.0
+      }
+    ]
+  },
+  "values": [
+    {
+      "source": "/total_delta_v_km_s",
+      "scale": 0.5,
+      "offset": 90,
+      "minimum": 90,
+      "maximum": 110,
+      "target": "/cases/0/realized_angle_deg",
+      "units": "km/s to degrees from the array axis"
+    }
+  ]
+}

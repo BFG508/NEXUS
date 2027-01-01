@@ -1,0 +1,28 @@
+{
+  "policy_id": "nexus.link.eden_scale.example.v1",
+  "description": "A society that cooperates less rolls more attrition dice. This is a scenario choice, not a scientific relation.",
+  "from": "EDEN",
+  "to": "SCALE",
+  "template": {
+    "seed": 42,
+    "rolls": {
+      "event": {
+        "dice": 2,
+        "sides": 6,
+        "modifier": 0
+      }
+    }
+  },
+  "values": [
+    {
+      "source": "/payload/cooperation_rate",
+      "scale": -6,
+      "offset": 7,
+      "minimum": 1,
+      "maximum": 7,
+      "round": true,
+      "target": "/rolls/event/dice",
+      "units": "rate from 0 to 1 to dice"
+    }
+  ]
+}

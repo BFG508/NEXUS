@@ -1,0 +1,33 @@
+{
+  "policy_id": "nexus.link.ethos_spartan.example.v1",
+  "description": "The semantic shift is the damage of the asset. This is a scenario choice, not a scientific relation.",
+  "from": "ETHOS",
+  "to": "SPARTAN",
+  "comparison": {
+    "reference": "ancient",
+    "target": "enlightenment"
+  },
+  "template": {
+    "assets": [
+      {
+        "type": "SCOUT",
+        "id": "A-001",
+        "integrity": 100,
+        "delta_v": 500
+      }
+    ]
+  },
+  "values": [
+    {
+      "source": "/payload/concepts/*/semantic_shift",
+      "reduce": "mean",
+      "scale": -100,
+      "offset": 100,
+      "minimum": 0,
+      "maximum": 100,
+      "round": true,
+      "target": "/assets/0/integrity",
+      "units": "cosine distance to percent"
+    }
+  ]
+}

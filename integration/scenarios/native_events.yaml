@@ -1,0 +1,191 @@
+# SCALE, SPARTAN, BEAM and AEGIS with their real programs.
+# Needs a JDK and sbt, GnuCOBOL, Python 3.9 (for BEAM) and Rust. Everything is written in the run directory.
+version: 1
+name: nexus-native-events
+seed: 42
+working_directory: ../..
+
+steps:
+  adapters:
+    command: cargo
+    args: [build, --quiet, --locked, --manifest-path, integration/Cargo.toml]
+    timeout_seconds: 600
+
+  spartan_start:
+    command: sh
+    depends_on: [adapters]
+    args:
+      - -ec
+      - 'cargo run --quiet --locked --manifest-path "$1/Cargo.toml" -- build "$2"; cargo run --quiet --locked --manifest-path "$1/Cargo.toml" -- generate --output "$2/spartan_init.txt" --records 6 --seed "$3"; cd "$2"; ./spartan_core --init; ./spartan_snapshot_tool; cp spartan_snapshot.txt before.txt'
+      - sh
+      - ${WORKING_DIR}/SPARTAN
+      - ${STEP_ARTIFACT_DIR}
+      - ${SEED}
+    timeout_seconds: 300
+    artifacts:
+      - ${STEP_ARTIFACT_DIR}/before.txt
+
+  state_before:
+    command: cargo
+    depends_on: [spartan_start]
+    args:
+      - run
+      - --quiet
+      - --manifest-path
+      - integration/Cargo.toml
+      - --
+      - spartan-snapshot
+      - ${RUN_DIR}/artifacts/spartan_start/before.txt
+      - ${STEP_ARTIFACT_DIR}/tactical_state.json
+    timeout_seconds: 120
+    artifacts:
+      - ${STEP_ARTIFACT_DIR}/tactical_state.json
+
+  scale:
+    command: sh
+    args:
+      - -ec
+      - 'cd SCALE; sbt "run roll --seed $1 --output $2 integrity_delta=0-4d6 delta_v_delta=0-2d10"'
+      - sh
+      - ${SEED}
+      - ${STEP_ARTIFACT_DIR}/rolls.json
+    timeout_seconds: 900
+    artifacts:
+      - ${STEP_ARTIFACT_DIR}/rolls.json
+
+  event:
+    command: cargo
+    depends_on: [adapters, scale]
+    args:
+      - run
+      - --quiet
+      - --manifest-path
+      - integration/Cargo.toml
+      - --
+      - scale-rolls-to-event
+      - ${RUN_DIR}/artifacts/scale/rolls.json
+      - integration/policies/scale_event_all.example.json
+      - ${STEP_ARTIFACT_DIR}/event.json
+    timeout_seconds: 120
+    artifacts:
+      - ${STEP_ARTIFACT_DIR}/event.json
+
+  state_expected:
+    command: cargo
+    depends_on: [state_before, event]
+    args:
+      - run
+      - --quiet
+      - --manifest-path
+      - integration/Cargo.toml
+      - --
+      - apply-scale-event
+      - ${RUN_DIR}/artifacts/state_before/tactical_state.json
+      - ${RUN_DIR}/artifacts/event/event.json
+      - ${STEP_ARTIFACT_DIR}/tactical_state.json
+    timeout_seconds: 120
+    artifacts:
+      - ${STEP_ARTIFACT_DIR}/tactical_state.json
+
+  import_queue:
+    command: cargo
+    depends_on: [state_expected]
+    args:
+      - run
+      - --quiet
+      - --manifest-path
+      - integration/Cargo.toml
+      - --
+      - tactical-to-spartan-import
+      - ${RUN_DIR}/artifacts/state_expected/tactical_state.json
+      - ${STEP_ARTIFACT_DIR}/spartan_import.txt
+    timeout_seconds: 120
+    artifacts:
+      - ${STEP_ARTIFACT_DIR}/spartan_import.txt
+
+  # The database must hold what the adapter computed, and it must have changed.
+  spartan_update:
+    command: sh
+    depends_on: [import_queue]
+    args:
+      - -ec
+      - 'cp "$2" "$1/spartan_import.txt"; cd "$1"; ./spartan_import_tool; ./spartan_snapshot_tool; cp spartan_snapshot.txt "$3/after.txt"; sort "$2" > "$3/expected.txt"; sort "$3/after.txt" | diff "$3/expected.txt" -; if cmp -s before.txt "$3/after.txt"; then echo "the event changed nothing" >&2; exit 1; fi'
+      - sh
+      - ${RUN_DIR}/artifacts/spartan_start
+      - ${RUN_DIR}/artifacts/import_queue/spartan_import.txt
+      - ${STEP_ARTIFACT_DIR}
+    timeout_seconds: 120
+    artifacts:
+      - ${STEP_ARTIFACT_DIR}/after.txt
+
+  state_after:
+    command: cargo
+    depends_on: [spartan_update]
+    args:
+      - run
+      - --quiet
+      - --manifest-path
+      - integration/Cargo.toml
+      - --
+      - spartan-snapshot
+      - ${RUN_DIR}/artifacts/spartan_update/after.txt
+      - ${STEP_ARTIFACT_DIR}/tactical_state.json
+      - --pointing
+      - integration/policies/spartan_pointing.example.json
+    timeout_seconds: 120
+    artifacts:
+      - ${STEP_ARTIFACT_DIR}/tactical_state.json
+
+  beam:
+    command: cargo
+    depends_on: [state_after]
+    args:
+      - run
+      - --quiet
+      - --manifest-path
+      - integration/Cargo.toml
+      - --
+      - beam-from-tactical
+      - ${RUN_DIR}/artifacts/state_after/tactical_state.json
+      - ${STEP_ARTIFACT_DIR}/communication_state.json
+    timeout_seconds: 120
+    artifacts:
+      - ${STEP_ARTIFACT_DIR}/communication_state.json
+
+  aegis_case:
+    command: cargo
+    depends_on: [beam]
+    args:
+      - run
+      - --quiet
+      - --manifest-path
+      - integration/Cargo.toml
+      - --
+      - build-aegis-case
+      - integration/policies/aegis_from_nexus.example.json
+      - ${STEP_ARTIFACT_DIR}/aegis_case.toml
+      - --tactical
+      - ${RUN_DIR}/artifacts/state_after/tactical_state.json
+      - --communication
+      - ${RUN_DIR}/artifacts/beam/communication_state.json
+    timeout_seconds: 120
+    artifacts:
+      - ${STEP_ARTIFACT_DIR}/aegis_case.toml
+
+  aegis:
+    command: cargo
+    depends_on: [aegis_case]
+    args:
+      - run
+      - --quiet
+      - --locked
+      - --manifest-path
+      - AEGIS/Cargo.toml
+      - --
+      - analyze
+      - ${RUN_DIR}/artifacts/aegis_case/aegis_case.toml
+      - --output
+      - ${STEP_ARTIFACT_DIR}/aegis_analysis.json
+    timeout_seconds: 600
+    artifacts:
+      - ${STEP_ARTIFACT_DIR}/aegis_analysis.json

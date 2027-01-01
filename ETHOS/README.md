@@ -1,3 +1,5 @@
+<p><img src="brand/logo.svg" alt="ETHOS logo" width="96"></p>
+
 # ETHOS.jl 🧭
 
 **E**volution of **T**extual **H**umanism, **O**ntology and **S**emantics
@@ -44,7 +46,7 @@ This keeps the first stable backend dependency-light and mathematically inspecta
 
 ### Rank-safe semantic alignment
 
-Separately trained distributional spaces are aligned before semantic comparison. ETHOS v1.1.0 strengthens orthogonal Procrustes alignment by:
+Separately trained distributional spaces are aligned before semantic comparison. The orthogonal Procrustes alignment is protected by:
 
 - excluding target-concept terms from anchors;
 - requiring at least as many usable anchors as embedding dimensions;
@@ -71,7 +73,7 @@ reference = "ancient"
 target = "enlightenment"
 ```
 
-When no list is supplied, the pipeline can derive adjacent chronological comparisons. ETHOS v1.1.0 rejects comparisons whose analysis languages differ because the baseline has no cross-lingual embedding backend.
+When no list is supplied, the pipeline can derive adjacent chronological comparisons. ETHOS rejects comparisons whose analysis languages differ because the baseline has no cross-lingual embedding backend.
 
 ### Semantic displacement and frequency controls
 
@@ -89,7 +91,7 @@ Valence is measured locally around concept occurrences using a transparent lexic
 
 ### Bootstrap uncertainty
 
-v1.1.0 uses circular moving-block resampling independently within each document, preserving document lengths and boundaries. Semantic bootstrap builds each reference/target embedding pair once per replicate and evaluates all concepts from that pair, avoiding repeated SVD work for every concept.
+ETHOS uses circular moving-block resampling independently within each document, preserving document lengths and boundaries. Semantic bootstrap builds each reference/target embedding pair once per replicate and evaluates all concepts from that pair, avoiding repeated SVD work for every concept.
 
 Expected insufficient/rank-deficient alignment failures are counted as invalid replicates. Unexpected exceptions are rethrown. A semantic CI is reported only when both the configured minimum count and minimum fraction of valid replicates are satisfied; otherwise the interval is marked unavailable rather than presenting a poorly supported percentile interval.
 
@@ -132,25 +134,17 @@ julia --project=ETHOS -e 'using Pkg; Pkg.instantiate(); Pkg.test()'
 
 ```text
 ETHOS/
+├── README.md, CHANGELOG.md, VERSION, CITATION.cff
+├── bibliography.bib              Methodological references
+├── Project.toml, Makefile
+├── brand/logo.svg
 ├── config/                       Pipeline, corpus, concept and lexicon configuration
-├── data/                         Synthetic fixture plus corpus metadata layout
-├── docs/
-│   ├── METHODOLOGY.md
-│   ├── VALIDATION.md
-│   ├── REPRODUCIBILITY.md
-│   ├── ADDING_CORPUS.md
-│   └── API_STABILITY.md
-├── notebooks/                    Exploratory analysis
-├── references/                   Bibliography
-├── results/                      Generated outputs; ignored except placeholders/README
-├── scripts/                      Pipeline/validation/inspection entry points
-├── src/                          Package implementation
-├── test/                         Julia package tests
-├── Project.toml
-├── VERSION
-├── CITATION.cff
-├── CHANGELOG.md
-└── README.md
+├── data/raw/                     Synthetic corpus
+├── src/                          Package
+├── scripts/                      Pipeline, corpus validation and concept inspection
+├── examples/data_exploration.jl  Counts of a corpus
+├── results/                      Output of the pipeline, ignored by Git
+└── test/                         Tests
 ```
 
 The NEXUS repository-level MIT license is copied into the standalone ETHOS release archive.
@@ -177,6 +171,29 @@ julia --project=ETHOS ETHOS/scripts/inspect_concepts.jl
 
 The pipeline produces a Markdown report, run metadata, tabular frequency/PPMI/valence/semantic-shift outputs, embedding CSVs, and SVG figures under `results/`.
 
+### Adding a corpus
+
+1. Get the text legally and record its source and license. Some texts cannot be redistributed, so keep them out of Git.
+2. Store it under `data/raw/` or another configured root.
+3. Add a `[[documents]]` entry to the corpus manifest: identifier, group, label, period, work, author, years, languages, edition, source, license, path and SHA-256.
+4. Name the translator when the language of the analysis is not the original one.
+5. Review the concept aliases, the stopwords and the valence lexicon for that language.
+6. Run `scripts/validate_corpus.jl` before the pipeline.
+7. Write the `[[comparisons]]` pairs when they are not adjacent periods.
+
+### Checking a result
+
+- Look at the number of anchors, their rank and the balance of their frequencies, and repeat the study with another anchor policy. Use many more anchors than the embedding dimension. Passing the rank test does not prove that an anchor kept its meaning.
+- Give `valid_bootstraps`, `requested_bootstraps` and `bootstrap_sufficient` with every semantic shift.
+- A concept without a shared alias gives `NaN`, not a value.
+- The tests check the software. They do not check the choice of corpus, the translation, the OCR or the historical interpretation.
+
+`bibliography.bib` has the references behind these methods.
+
+## Stability
+
+ETHOS 1.x keeps the exported names of the module. Names that are not exported may change. A correction may reject an input that an earlier version accepted, if its result had no scientific meaning.
+
 ## Tests and CI
 
 Run:
@@ -187,7 +204,7 @@ julia --project=ETHOS -e 'using Pkg; Pkg.instantiate(); Pkg.test()'
 
 The suite covers normalization, concept spans, document-boundary isolation, DTM/TF-IDF/PPMI invariants, embedding/alignment behavior, rank safeguards, frequency controls, deterministic bootstrap behavior, bootstrap-support thresholds, contextual valence, metadata validation, cross-language rejection, portable configuration roots, regression cases, and an end-to-end synthetic-corpus pipeline.
 
-The NEXUS `ethos.yml` workflow runs the package tests and a pipeline smoke test on Julia 1.10.
+The NEXUS `ethos.yml` workflow runs the package tests and a pipeline smoke test on Linux, Windows and macOS with the latest Julia 1.x, and on Linux with Julia 1.10.
 
 ## Important methodological assumptions
 
@@ -200,5 +217,3 @@ The NEXUS `ethos.yml` workflow runs the package tests and a pipeline smoke test 
 - Multiword semantic representation is approximate in the PPMI-SVD backend.
 - Per-group PCA figures are descriptive views and are not used to calculate semantic shift.
 - The bundled synthetic corpus validates software mechanics only.
-
-See `docs/METHODOLOGY.md`, `docs/VALIDATION.md`, and `docs/REPRODUCIBILITY.md` before interpreting results from a real corpus.

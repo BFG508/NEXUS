@@ -1,5 +1,7 @@
 using Pkg
-Pkg.activate(joinpath(@__DIR__, ".."))
+Pkg.activate(joinpath(@__DIR__, "graphics"))
+Pkg.develop(path = joinpath(@__DIR__, ".."))
+Pkg.instantiate()
 
 using CSV
 using CairoMakie

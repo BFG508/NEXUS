@@ -1,0 +1,57 @@
+{
+  "policy_id": "nexus.link.astra_gaia.example.v1",
+  "description": "GAIA scores the innermost planet that ASTRA made. This is a scenario choice, not a scientific relation.",
+  "from": "ASTRA",
+  "to": "GAIA",
+  "template": {
+    "planets": [
+      {
+        "pl_name": "Scenario b",
+        "hostname": "Scenario",
+        "discoverymethod": "NEXUS scenario",
+        "pl_rade": 1.0,
+        "pl_bmasse": 1.0,
+        "pl_eqt": 255.0,
+        "pl_orbper": 365.25,
+        "st_teff": 5772.0
+      }
+    ]
+  },
+  "values": [
+    {
+      "source": "/payload/planets/0/radius_earth",
+      "minimum": 0.1,
+      "maximum": 30,
+      "target": "/planets/0/pl_rade",
+      "units": "Earth radii"
+    },
+    {
+      "source": "/payload/planets/0/mass_earth",
+      "minimum": 0.01,
+      "maximum": 5000,
+      "target": "/planets/0/pl_bmasse",
+      "units": "Earth masses"
+    },
+    {
+      "source": "/payload/planets/0/equilibrium_temp_k",
+      "minimum": 3,
+      "maximum": 5000,
+      "target": "/planets/0/pl_eqt",
+      "units": "K"
+    },
+    {
+      "source": "/payload/planets/0/orbital_period_days",
+      "minimum": 0.1,
+      "maximum": 10000000.0,
+      "target": "/planets/0/pl_orbper",
+      "units": "days"
+    },
+    {
+      "source": "/payload/star/temperature_k",
+      "minimum": 1000,
+      "maximum": 60000,
+      "target": "/planets/0/st_teff",
+      "units": "K"
+    }
+  ]
+}

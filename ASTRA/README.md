@@ -1,5 +1,6 @@
-# ASTRA 🌌
+<p><img src="brand/logo.svg" alt="ASTRA logo" width="96"></p>
 
+# ASTRA
 **A**strophysical **S**tochastic **T**errain **R**endering **A**rchitect
 
 ASTRA is a Julia procedural-generation framework for building synthetic stellar systems, planetary environments, geology proxies, and speculative civilization initial conditions. It combines unit-aware physical calculations with stochastic generation and a set of NEXUS export adapters.
@@ -46,7 +47,7 @@ The cultural layer is a synthetic inference engine, not an empirical sociology m
 
 ### Sector generation and visualization
 
-`scripts/generate_sector.jl` is the command-line entry point for deterministic seeded sector generation. `notebooks/01_orbital_mechanics.jl` provides an interactive visualization/demo path, while `src/ui_render.jl` contains text rendering helpers.
+`scripts/generate_sector.jl` is the command-line entry point for deterministic seeded sector generation. `examples/orbital_mechanics.jl` provides an interactive visualization/demo path, while `src/ui_render.jl` contains text rendering helpers.
 
 ## NEXUS integration
 
@@ -83,23 +84,19 @@ Core dependencies include `Unitful.jl`, `Distributions.jl`, `DataFrames.jl`, and
 
 ```text
 ASTRA/
-├── notebooks/
-│   └── 01_orbital_mechanics.jl   Interactive exploration/demo
-├── scripts/
-│   └── generate_sector.jl        Seeded sector-generation entry point
-├── src/
-│   ├── astra.jl                  Main module/public surface
-│   ├── stars.jl                  Stellar generation/classification
-│   ├── planets.jl                Planetary generation/thermodynamics
-│   ├── geology.jl                Geology/atmosphere proxies
-│   ├── culture_generator.jl      Civilization inference
-│   └── ui_render.jl              Text presentation helpers
-├── test/
-│   └── runtests.jl               Julia smoke/regression tests
+├── README.md, CHANGELOG.md, VERSION
 ├── Project.toml
-├── CHANGELOG.md
-├── VERSION
-└── README.md
+├── brand/logo.svg
+├── src/
+│   ├── astra.jl                  Main module and public names
+│   ├── stars.jl                  Stellar generation and classification
+│   ├── planets.jl                Planets and their temperatures
+│   ├── geology.jl                Geology and atmosphere proxies
+│   ├── culture_generator.jl      Civilizations
+│   └── ui_render.jl              Text summaries and maps
+├── scripts/generate_sector.jl    Sector from a seed
+├── examples/orbital_mechanics.jl Exploration of the stellar relations
+└── test/runtests.jl              Tests
 ```
 
 ## Usage
@@ -114,7 +111,7 @@ julia --project=. scripts/generate_sector.jl 10 --seed 42
 Explore the visualization/demo script with:
 
 ```bash
-julia --project=. notebooks/01_orbital_mechanics.jl
+julia --project=. examples/orbital_mechanics.jl
 ```
 
 ## Tests and CI
@@ -126,6 +123,18 @@ julia --project=. -e 'using Pkg; Pkg.test()'
 ```
 
 `.github/workflows/astra.yml` restores the Julia environment and runs the package tests on a clean Ubuntu runner.
+
+The suite compares the stellar relations with measured stars, and planet temperatures with the Solar System. The luminosity law is within 60% and the radius law within 25% of those stars.
+
+## Stability
+
+ASTRA 1.x keeps these stable:
+
+- the module name `astra` and its exported functions and types. Fields with units use `Unitful`. Fields that end in `_solar` are in solar units;
+- the generator: with the same Julia minor version and the same dependency versions, a seed gives the same system in every 1.x release. A correction of a wrong result is the only exception, and the changelog says so;
+- the arguments of `scripts/generate_sector.jl`.
+
+The printed summaries, the map and the demo may change. Julia may change its random streams between minor versions, so record the version with the seed. CI tests Linux, Windows and macOS with the latest Julia 1.x, and Linux with Julia 1.10.
 
 ## Important modeling assumptions
 

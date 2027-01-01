@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-64 -64 128 128" role="img" aria-label="ATLAS">
+  <rect x="-64" y="-64" width="128" height="128" rx="28" fill="#0c1a20"/>
+  <path fill="#35c3e0" d="M-46,-30L-16,-40V30L-46,40Z"/><path fill="#288da3" d="M-16,-40L16,-30V40L-16,30Z"/><path fill="#35c3e0" d="M16,-30L46,-40V30L16,40Z"/><path fill="none" d="M-32,22C-26,-4 -8,18 2,2C8,-5 11,-10 17,-13" stroke="#f7efe6" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="1 10.5"/><path fill="none" d="M25,-25L37,-13M37,-25L25,-13" stroke="#f7efe6" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

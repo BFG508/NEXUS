@@ -265,7 +265,7 @@ function validate_comparison_languages(
         target_language = group_analysis_language(groups, comparison.target)
         reference_language == target_language || throw(
             ArgumentError(
-                "ETHOS v1.1.0 has no cross-lingual embedding backend: comparison " *
+                "ETHOS has no cross-lingual embedding backend: comparison " *
                 "$(comparison.reference) [$reference_language] -> $(comparison.target) [$target_language] is invalid.",
             ),
         )

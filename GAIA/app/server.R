@@ -33,7 +33,7 @@ server <- function(input, output, session) {
       select(
         Planet = planet_name,
         Star = star_name,
-        "Distance (LY)" = distance_light_years,
+        "Distance (ly)" = distance_light_years,
         ESI = esi_global,
         "Thermal class" = dominant_biosphere_class,
         "Simulated biosignatures" = biosignature_type
@@ -61,7 +61,7 @@ server <- function(input, output, session) {
         hover_info = paste(
           "<b>Planet:</b>", planet_name, "<br>",
           "<b>ESI:</b>", esi_global, "<br>",
-          "<b>Distance:</b>", distance_light_years, "LY<br>",
+          "<b>Distance:</b>", distance_light_years, "ly<br>",
           "<b>Surface estimate:</b>", surface_temp_proxy_k, "K<br>",
           "<b>Class:</b>", dominant_biosphere_class
         )
@@ -80,8 +80,8 @@ server <- function(input, output, session) {
       geom_point(size = 3, alpha = 0.8) +
       theme_dark(base_size = 14) +
       labs(
-        x = "Distance from Earth (Light Years)",
-        y = "Earth Similarity Index (ESI)",
+        x = "Distance from Earth (light-years)",
+        y = "Earth Similarity Index",
         color = ""
       ) +
       theme(
@@ -100,7 +100,7 @@ server <- function(input, output, session) {
         showlegend = TRUE,
 
         title = list(
-          text = "Exoplanet distribution: distance and Earth similarity",
+          text = "Earth similarity and distance",
           font = list(color = "#66fcf1", size = 18),
           y = 0.96,
           x = 0.5,
@@ -120,14 +120,14 @@ server <- function(input, output, session) {
 
         yaxis = list(
           title = list(
-            text = "Earth Similarity Index (ESI)",
+            text = "ESI",
             standoff = 20
           )
         ),
 
         xaxis = list(
           title = list(
-            text = "Distance from Earth (Light Years)",
+            text = "Distance (light-years)",
             standoff = 25
           )
         ),
@@ -151,6 +151,6 @@ server <- function(input, output, session) {
       fraction_intel = input$drake_fi
     )
 
-    format(result, big.mark = ",", scientific = FALSE)
+    format(signif(result, 3), big.mark = ",", scientific = FALSE)
   })
 }

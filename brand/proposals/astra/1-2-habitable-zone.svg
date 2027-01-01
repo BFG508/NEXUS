@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-64 -64 128 128" role="img" aria-label="ASTRA">
+  <rect x="-64" y="-64" width="128" height="128" rx="28" fill="#15131f"/>
+  <clipPath id="c"><rect x="-64" y="-64" width="128" height="128" rx="28"/></clipPath><g clip-path="url(#c)"><circle cx="-64" cy="64" r="46" fill="#ffd257"/><circle cx="-64" cy="64" r="66" fill="none" stroke="#6b5a3a" stroke-width="4"/><circle cx="-64" cy="64" r="88" fill="none" stroke="#4fc46a" stroke-width="16"/><circle cx="-64" cy="64" r="112" fill="none" stroke="#3a4a6b" stroke-width="4"/><circle cx="-1.77" cy="1.77" r="11" fill="#f7efe6"/><circle cx="-1.98" cy="41.43" r="5" fill="#c9a468"/><circle cx="-22.04" cy="-39.84" r="7" fill="#7fb4ff"/></g>
+</svg>

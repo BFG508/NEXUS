@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-64 -64 128 128" role="img" aria-label="GAIA">
+  <rect x="-64" y="-64" width="128" height="128" rx="28" fill="#0b1a1a"/>
+  <defs><clipPath id="g"><circle r="36"/></clipPath></defs><circle cx="0" cy="0" r="36" fill="#306fc6"/><g clip-path="url(#g)"><path fill="#4fe0c4" d="M-40,-20C-28,-34 -8,-32 -2,-20C4,-8 -14,-6 -14,6C-14,16 -30,10 -40,4Z"/><path fill="#4fe0c4" d="M6,40C0,26 8,12 22,10C34,8 40,14 42,24L30,42Z"/><path fill="#4fe0c4" d="M14,-40C10,-26 22,-18 40,-18V-40Z"/></g><circle cx="0" cy="0" r="46" fill="none" stroke="#2a7366" stroke-width="4"/>
+</svg>

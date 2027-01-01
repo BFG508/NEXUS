@@ -19,25 +19,49 @@ the independent clean-runner verification.
 
 ## Current workflow inventory
 
-Every workflow has read-only permissions and a time limit. Commands below run from the repository root unless a directory is specified.
+Every workflow has read-only permissions and a time limit. Besides pushes and pull requests, it can be started by hand from the Actions tab or with `gh workflow run FILE`. Commands below run from the repository root unless a directory is specified.
+The Linux jobs use `ubuntu-24.04` instead of `ubuntu-latest`, because Ubuntu 26.04 has no Python 3.9 and MATLAB R2021b and R2024a do not support it.
 Read the actual YAML before each change; this table is a snapshot.
 
 | Workflow | Environment/setup | Existing execution |
 |---|---|---|
-| `aegis.yml` | Ubuntu; stable Rust, rustfmt, Clippy | `cargo fmt -- --check`; `cargo clippy --locked --all-targets -- -D warnings`; `cargo test --locked`; validate both example formats; analyze TOML; compile the Monte Carlo benchmark. Every command selects `AEGIS/Cargo.toml`. |
-| `astra.yml` | Ubuntu; Julia 1.10; `GKSwstype=100` | `julia --project=ASTRA -e 'using Pkg; Pkg.instantiate(); Pkg.test()'`. |
-| `atlas.yml` | Ubuntu; `swift:6.0.3` container | `swift test --package-path ATLAS`; `swift build`; parse all `ATLAS/Sources/ATLASApp/*.swift` with `swiftc -frontend -parse`; validate, inspect and reconstruct preview timeline with the CLI. |
-| `beam.yml` | Ubuntu; Python 3.13; both BEAM requirements files | In `BEAM/`: `pytest -q`. Include dependency installation when reproducing a fresh environment. |
-| `eden.yml` | Ubuntu; Julia 1.10; `GKSwstype=100`, `JULIA_PKG_PRECOMPILE_AUTO=0` | `julia --project=EDEN -e 'using Pkg; Pkg.instantiate(); Pkg.test(; julia_args=["--compiled-modules=no"])'`. |
-| `ethos.yml` | Ubuntu; Julia 1.10 | Instantiate/package tests; `julia --project=ETHOS ETHOS/scripts/run_pipeline.jl ETHOS/config/pipeline_test.toml`. |
-| `gaia.yml` | Ubuntu; R 4.3.3; checkout with LFS; restore `renv.lock` | In `GAIA/`: `Rscript scripts/process_data.R`; `Rscript tests/testthat.R`. Includes dashboard server/model regressions. |
-| `hermes.yml` | Ubuntu; Go 1.22.x | In `HERMES/`: `gofmt -l .`; `go vet ./...`, also for Windows; `go test -race ./...`; validate the NEXUS scenario. |
-| `levi.yml` | Ubuntu; MATLAB Actions | MATLAB: `addpath('LEVI/func'); results = runtests('LEVI/tests'); assertSuccess(results)`. Installation is distinct from passing tests. |
-| `scale.yml` | Ubuntu; Temurin JDK 17 and sbt | In `SCALE/`: `sbt test`. |
-| `spartan.yml` | Ubuntu; Python 3.13/pytest; GnuCOBOL | In `SPARTAN/`: compile core, audit, import and snapshot programs with `cobc -x -free`; `pytest -q`. COBOL subprocess regression requires `cobc`, otherwise it skips. |
-| `repository.yml` | Ubuntu; stable Rust, rustfmt, Clippy. Runs on every push. | For `scripts/Cargo.toml`: `cargo fmt -- --check`; `cargo clippy --locked --all-targets -- -D warnings`; `cargo test --locked`; `cargo run -- preflight`. |
+| `aegis.yml` | Ubuntu, Windows, macOS with stable Rust; Ubuntu with Rust 1.80; rustfmt, Clippy | `cargo fmt -- --check`; `cargo clippy --locked --all-targets -- -D warnings`; `cargo test --locked`; validate both example formats; analyze TOML; compile the Monte Carlo benchmark. Every command selects `AEGIS/Cargo.toml`. |
+| `astra.yml` | Ubuntu, Windows, macOS with Julia 1; Ubuntu with Julia 1.10; `GKSwstype=100` | Instantiate, then `Pkg.test()`. A warning in the output fails the job. |
+| `atlas.yml` | `swift:5.9`, `swift:6.0.3` and `swift:6.1` containers; macOS for the app | `swift test` and `swift build` with `-Xswiftc -warnings-as-errors`; parse all `ATLAS/src/app/*.swift` with `swiftc -frontend -parse`; validate, inspect and reconstruct preview timeline with the CLI. The `macos` job draws every section of the app, opens it, and uploads the pictures as `atlas-app`. |
+| `beam.yml` | Ubuntu, Windows, macOS with Python 3.14; Ubuntu with Python 3.9 | In `BEAM/`: install `.[notebook,dev]`; `pytest -q`; execute the notebook. |
+| `eden.yml` | Ubuntu, Windows, macOS with Julia 1; Ubuntu with Julia 1.10 | Instantiate, then `Pkg.test()`. A warning in the output fails the job. |
+| `ethos.yml` | Ubuntu, Windows, macOS with Julia 1; Ubuntu with Julia 1.10 | Instantiate, `Pkg.test()` and `run_pipeline.jl` with `config/pipeline_test.toml`. A warning in the output fails the job. |
+| `gaia.yml` | Ubuntu, Windows, macOS; R 4.3.3; checkout with LFS; restore `renv.lock` | In `GAIA/`: `scripts/process_data.R` with `options(warn = 2)`; `Rscript tests/run_tests.R`, which fails on warnings. Includes dashboard server/model regressions. The `browsers` job runs `tests/browser.R` in Chrome, Firefox, Edge, Safari and an iPhone simulator, and uploads the screenshots. |
+| `hermes.yml` | Ubuntu, Windows, macOS with stable Go; Ubuntu with Go 1.22.x | In `HERMES/`: `gofmt -l .`; `go vet ./...`; `go test -race ./...`; validate the NEXUS scenario. |
+| `levi.yml` | Ubuntu, Windows, macOS with MATLAB R2024a; Ubuntu with R2021b and the latest | `addpath('LEVI/src'); results = runtests('LEVI/tests'); assertSuccess(results)`. Installation is distinct from passing tests. |
+| `scale.yml` | Ubuntu, Windows, macOS with Temurin 21; Ubuntu with Temurin 11; sbt | In `SCALE/`: `sbt test`, with `-Xlint -Werror`. |
+| `spartan.yml` | Ubuntu and macOS with stable Rust; Ubuntu with Rust 1.74; rustfmt, Clippy; GnuCOBOL | In `SPARTAN/`: fmt, Clippy and `cargo test`, which compiles the five COBOL programs with `-Wall -Werror` and runs them. The `wsl` job does the same on Windows with Ubuntu 24.04 inside WSL. |
+| `repository.yml` | Ubuntu, Windows, macOS with stable Rust; Ubuntu with Rust 1.80; rustfmt, Clippy. Runs on every push. | For `scripts/Cargo.toml`: `cargo fmt -- --check`; `cargo clippy --locked --all-targets -- -D warnings`; `cargo test --locked`; `cargo run -- preflight`. |
 | `integration.yml`, `contracts` | Ubuntu; checkout with LFS; stable Rust, Go 1.22.x, Python 3.13 for BEAM | For `integration/Cargo.toml`: fmt, Clippy and tests; the HERMES smoke scenario and its inspection; `nexus-tools package all` and `check-isolation`. |
+| `integration.yml`, `other-systems` | Windows and macOS; stable Rust, Python 3.13 | `cargo test` for `integration/Cargo.toml`. |
+| `integration.yml`, `native-events` | Ubuntu; JDK 17 and sbt, GnuCOBOL, Python 3.13, Go, Rust | HERMES runs `integration/scenarios/native_events.yaml`. |
+| `integration.yml`, `native-chain` | Ubuntu; every runtime, MATLAB Actions included; the ATLAS program that `atlas-hermes` built | HERMES runs `native_models.yaml` and `native_chain.yaml`, and ATLAS verifies the second run. Then `cargo test --test native_pairs -- --ignored` links 36 pairs of projects and runs the program of each target. GitHub only has a MATLAB license for the session of the official action, so that session runs the commands of LEVI. |
 | `integration.yml`, `atlas-hermes` | Ubuntu; Swift 6.0.3 container; Go 1.22.x; stable Rust | Trust the exact checkout path for Git VCS metadata; build HERMES and ATLAS; run `nexus-tools check-hermes-atlas` against both executables. |
+
+The projects run on Linux, Windows and macOS with a current version of their language, and on Linux with the oldest one they support. SPARTAN runs on Windows inside WSL, and ATLAS has one for macOS that compiles the app. `integration.yml`, `other-systems`, tests the adapters on Windows and macOS.
+
+## Repository tools
+
+They are in `scripts/`, need stable Rust 1.80 and Git, and are not part of any release:
+
+```bash
+cargo run --quiet --manifest-path scripts/Cargo.toml -- COMMAND
+```
+
+| Command | Purpose |
+|---|---|
+| `preflight` | Check the structure: required files, versions, changelogs, JSON, schemas, submodules and project boundaries |
+| `package PROJECT` or `package all` | Build release ZIPs in `_release_assets/built/` from the files that Git tracks. It stops if a dataset is still a Git LFS pointer |
+| `package PROJECT --historical VERSION` | Print the path of a preserved ZIP. It builds nothing |
+| `check-isolation [ZIP ...]` | Reject integration code, Git metadata and local assistant or cloud state in release ZIPs |
+| `check-hermes-atlas --hermes PATH --atlas PATH` | Run both executables together: a successful run, a failed one and a malformed manifest |
+
+`scripts/publish_github_releases.sh` publishes releases. [RELEASES.md](RELEASES.md) explains it. Test the tools with `cargo test --manifest-path scripts/Cargo.toml`.
 
 ## How to choose checks before a commit
 
@@ -77,12 +101,11 @@ Documentation-only changes need link/consistency/format checks, not every
 scientific runtime. Repeat tests after source changes only where behavior or
 inputs changed.
 
-## Findings to address in stabilization
+## What the checks do not cover
 
-| Finding | Evidence and required follow-up |
+| Gap | Detail |
 |---|---|
-| Full runtime integration is missing | Current smoke uses a SCALE event fixture, a Rust tactical transformation and real BEAM core, runs AEGIS, then builds a LEVI request. It does not execute the Scala event producer, COBOL persistence or MATLAB trajectory solver. |
-| Earlier scientific stages are not exercised end to end | ASTRA/GAIA and ETHOS/EDEN bridges exist, but the central job does not install Julia or R and execute those producer/consumer pipelines. EDEN society output has no society-to-SCALE adapter here. |
-| Packaging verification is narrower than runtime isolation | The ZIP checker rejects selected path components and enforces a single root; it is not a runtime test. The packager only takes files that Git tracks and rejects LFS pointers. |
-| GUI evidence is limited | ATLAS Core/CLI compile on Linux; SwiftUI sources receive parsing only. GUI rendering, SDK type checking and launch are unverified. |
-| Numerical/reproducibility gates are not unified | Define per-model analytic references, tolerances, seeds and supported input domains; preserve ETHOS's existing stable contract. |
+| Packaging | The ZIP check rejects some paths and requires one top folder. It does not run the packaged project |
+| ATLAS app | The `macos` job draws it and opens it. Its pictures were reviewed on 2027-01-01. Nobody has used the app by hand |
+| GAIA dashboard | `tests/browser.R` passed on Linux on 2027-01-01 in Chrome, Edge, Firefox and WebKitGTK, from 320 to 1920 pixels wide. On GitHub it also passed in Safari and in an iPhone simulator. The pictures of Safari on macOS are blank, so nobody has seen the dashboard there, and no real phone has been used |
+| Platforms | The Windows and macOS jobs passed on 2027-01-01, except the one of SPARTAN on macOS, which GitHub cancelled in the queue. Windows and macOS only run one version of each language |

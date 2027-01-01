@@ -83,7 +83,8 @@ fn check_project(root: &Path, project: &str) -> Result<()> {
         ));
     }
     let listed = read_text(&root.join("README.md"))?.lines().any(|line| {
-        line.starts_with(&format!("| **{project}** |")) && line.ends_with(&format!("| {version} |"))
+        line.contains(&format!("| [{project}]({project}/README.md) |"))
+            && line.ends_with(&format!("| {version} |"))
     });
     if !listed {
         return Err(format!("README.md does not list {project} {version}"));
@@ -129,10 +130,28 @@ fn check_tracked(root: &Path) -> Result<()> {
     Ok(())
 }
 
+/// The compiler rejects `unsafe` only if the crate forbids it.
+pub fn check_rust(root: &Path) -> Result<()> {
+    for path in git_files(root, &["--cached", "--others", "--exclude-standard"])? {
+        let full = root.join(&path);
+        if path.ends_with("Cargo.toml")
+            && full.is_file()
+            && !read_text(&full)?
+                .lines()
+                .any(|line| line == "unsafe_code = \"forbid\"")
+        {
+            return Err(format!(
+                "{}: add unsafe_code = \"forbid\" under [lints.rust]",
+                path.display()
+            ));
+        }
+    }
+    Ok(())
+}
+
 fn check_integration(root: &Path) -> Result<()> {
     let base = root.join("integration");
     for required in [
-        "README.md",
         "Cargo.toml",
         "Cargo.lock",
         "src",
@@ -189,6 +208,7 @@ pub fn run(root: &Path) -> Result<Vec<(&'static str, String)>> {
     check_tracked(root)?;
     check_integration(root)?;
     check_json(root)?;
+    check_rust(root)?;
     PROJECTS
         .into_iter()
         .map(|project| Ok((project, version_of(root, project)?)))

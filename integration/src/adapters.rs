@@ -20,8 +20,11 @@ const GENES: [&str; 4] = [
     "forgiveness",
 ];
 
-/// Largest delta-v that SPARTAN stores, in m/s (`PIC 9(05)`).
+/// Largest delta-v margin that SPARTAN stores (`PIC 9(05)`).
 const MAX_DELTA_V: i64 = 99_999;
+
+/// Usual name of Python 3 on this system.
+pub const PYTHON: &str = if cfg!(windows) { "python" } else { "python3" };
 
 /// Normalized gain from which a link counts as nominal.
 pub const NOMINAL_GAIN: f64 = 0.8;
@@ -54,7 +57,7 @@ fn integer(value: &Value) -> i64 {
         .unwrap_or_else(|| value.as_f64().unwrap_or(0.0) as i64)
 }
 
-fn toml_string(value: &str) -> String {
+pub(crate) fn toml_string(value: &str) -> String {
     let mut out = String::from("\"");
     for character in value.chars() {
         match character {
@@ -125,6 +128,97 @@ pub fn apply_scale_event(tactical: &Value, event: &Value) -> Result<Value> {
     Ok(result)
 }
 
+/// Turn SCALE rolls into an event, with the meaning that a policy gives them.
+///
+/// SCALE only knows numbers. The policy names the roll behind each modifier
+/// and the factor from the size of one roll to the severity.
+pub fn scale_rolls_to_event(
+    document: &Value,
+    policy: &Value,
+    event_id: Option<&str>,
+) -> Result<Value> {
+    if document["schema"] != "scale.rolls.v1" {
+        return Err(format!(
+            "expected scale.rolls.v1, got {}",
+            document["schema"]
+        ));
+    }
+    let total = |name: &str| -> Result<i64> {
+        list(document, "/rolls")
+            .iter()
+            .find(|roll| roll["name"] == name)
+            .ok_or_else(|| format!("the SCALE document has no roll named {name:?}"))?["total"]
+            .as_i64()
+            .ok_or_else(|| format!("the total of roll {name:?} must be an integer"))
+    };
+    let mut modifiers = Map::new();
+    for (modifier, roll) in policy["modifier_rolls"].as_object().into_iter().flatten() {
+        if !["integrity_delta", "delta_v_delta"].contains(&modifier.as_str()) {
+            return Err(format!("the policy has an unknown modifier {modifier:?}"));
+        }
+        let roll = roll
+            .as_str()
+            .ok_or_else(|| format!("{modifier:?} must name a roll"))?;
+        modifiers.insert(modifier.clone(), total(roll)?.into());
+    }
+    if modifiers.is_empty() {
+        return Err("the policy has no modifier_rolls".into());
+    }
+    if let Some(targets) = policy.get("asset_ids") {
+        modifiers.insert("asset_ids".into(), targets.clone());
+    }
+    let severity = total(text(&policy["severity"], "roll")?)?.unsigned_abs() as f64
+        * number(&policy["severity"], "per_unit")?;
+    let policy_id = text(policy, "policy_id")?;
+    let event_id = match (event_id, document["seed"].as_str()) {
+        (Some(id), _) => id.to_string(),
+        (None, Some(seed)) => format!("{policy_id}.seed-{seed}"),
+        (None, None) => return Err("rolls without a seed need --event-id".into()),
+    };
+    let event = json!({
+        "schema": "nexus.stochastic_event.v1",
+        "producer": {
+            "project": "SCALE",
+            "version": text(document, "scale_version")?,
+            "seed": document["seed"],
+        },
+        "payload": {
+            "event_id": event_id,
+            "event_type": text(policy, "event_type")?,
+            "severity": severity,
+            "modifiers": modifiers,
+            "policy_id": policy_id,
+        },
+    });
+    contracts::validate(&event)?;
+    Ok(event)
+}
+
+/// Write a tactical state as the import queue of SPARTAN.
+pub fn tactical_to_spartan_import(tactical: &Value) -> Result<String> {
+    contracts::expect(tactical, "nexus.tactical_state.v1")?;
+    let mut queue = String::new();
+    for asset in list(tactical, "/payload/assets") {
+        let (kind, id) = (text(asset, "type")?, text(asset, "id")?);
+        for field in [kind, id] {
+            if field.len() > 10
+                || field.trim() != field
+                || !field.bytes().all(|b| (32..127).contains(&b))
+            {
+                return Err(format!(
+                    "SPARTAN stores up to 10 printable ASCII characters, got {field:?}"
+                ));
+            }
+        }
+        let (integrity, delta_v) = (integer(&asset["integrity"]), integer(&asset["delta_v"]));
+        if !(0..=100).contains(&integrity) || !(0..=MAX_DELTA_V).contains(&delta_v) {
+            return Err(format!("the state of asset {id:?} does not fit in SPARTAN"));
+        }
+        queue.push_str(&format!("{kind:<10}{id:<10}{integrity:03}{delta_v:05}\n"));
+    }
+    Ok(queue)
+}
+
 /// Ask BEAM for the gain of every link.
 ///
 /// SPARTAN does not store pointing, so an asset without angles is an error
@@ -186,7 +280,7 @@ pub fn beam_from_tactical(tactical: &Value, frequency_hz: f64, python: &str) -> 
 fn run_beam(request: &Value, python: &str) -> Result<Value> {
     let mut child = Command::new(python)
         .args(["-m", "beam"])
-        .current_dir(nexus_root().join("BEAM"))
+        .current_dir(nexus_root().join("BEAM/src"))
         .env("PYTHONDONTWRITEBYTECODE", "1")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -211,21 +305,40 @@ fn run_beam(request: &Value, python: &str) -> Result<Value> {
     serde_json::from_slice(&output.stdout).map_err(|error| format!("BEAM output: {error}"))
 }
 
-/// Build an AEGIS case from tactical and communication state.
+/// Build an AEGIS case from tactical state, communication state or both.
 ///
 /// Integrity and link status are not failure rates. The policy states the
-/// mapping, and this function only applies it.
-pub fn build_aegis_case(tactical: &Value, communication: &Value, policy: &Value) -> Result<String> {
-    contracts::expect(tactical, "nexus.tactical_state.v1")?;
-    contracts::expect(communication, "nexus.communication_state.v1")?;
-    let assets = list(tactical, "/payload/assets");
-    if assets.is_empty() {
-        return Err("the tactical state contains no assets".into());
+/// mapping, and this function only applies it. Without tactical state every
+/// link is an intact asset of the default type. Without communication state
+/// the links do not change the rates.
+pub fn build_aegis_case(
+    tactical: Option<&Value>,
+    communication: Option<&Value>,
+    policy: &Value,
+) -> Result<String> {
+    if let Some(tactical) = tactical {
+        contracts::expect(tactical, "nexus.tactical_state.v1")?;
     }
-    let links: HashMap<&str, &str> = list(communication, "/payload/links")
-        .iter()
-        .filter_map(|link| Some((link["asset_id"].as_str()?, link["status"].as_str()?)))
-        .collect();
+    if let Some(communication) = communication {
+        contracts::expect(communication, "nexus.communication_state.v1")?;
+    }
+    let links: Option<HashMap<&str, &str>> = communication.map(|communication| {
+        list(communication, "/payload/links")
+            .iter()
+            .filter_map(|link| Some((link["asset_id"].as_str()?, link["status"].as_str()?)))
+            .collect()
+    });
+    let assets = match (tactical, communication) {
+        (Some(tactical), _) => list(tactical, "/payload/assets").to_vec(),
+        (None, Some(communication)) => list(communication, "/payload/links")
+            .iter()
+            .map(|link| json!({"id": link["asset_id"], "type": "default", "integrity": 100}))
+            .collect(),
+        (None, None) => return Err("an AEGIS case needs tactical or communication state".into()),
+    };
+    if assets.is_empty() {
+        return Err("the state contains no assets".into());
+    }
     let rates = &policy["asset_failure_rate_per_hour"];
     let integrity_factor = number(policy, "integrity_loss_rate_multiplier_per_percent")?;
     let degraded = number(policy, "communication_degraded_multiplier")?;
@@ -254,7 +367,7 @@ pub fn build_aegis_case(tactical: &Value, communication: &Value, policy: &Value)
             whole("minimum_operational")?
         ));
     }
-    for asset in assets {
+    for asset in &assets {
         let id = text(asset, "id")?;
         let kind = text(asset, "type")?;
         let base = number(
@@ -265,11 +378,11 @@ pub fn build_aegis_case(tactical: &Value, communication: &Value, policy: &Value)
                 "default"
             },
         )?;
-        let link = match links.get(id) {
-            Some(&"DEGRADED") => degraded,
-            Some(&"FAILED") => failed,
-            Some(_) => 1.0,
-            None => return Err(format!("asset {id:?} has no communication link")),
+        let link = match links.as_ref().map(|links| links.get(id)) {
+            Some(Some(&"DEGRADED")) => degraded,
+            Some(Some(&"FAILED")) => failed,
+            Some(Some(_)) | None => 1.0,
+            Some(None) => return Err(format!("asset {id:?} has no communication link")),
         };
         let rate = base * (1.0 + (100.0 - number(asset, "integrity")?) * integrity_factor) * link;
         out.push_str(&format!(
@@ -284,16 +397,16 @@ pub fn build_aegis_case(tactical: &Value, communication: &Value, policy: &Value)
 /// Build a LEVI request between two planets.
 ///
 /// `minimum_gain` is what the scenario requires. The observed gain travels next
-/// to it, so a consumer can see whether the requirement is met.
+/// to it, so a consumer can see whether the requirement is met. Without
+/// communication state the request has no requirement.
 pub fn build_levi_request(
     stellar: &Value,
-    communication: &Value,
+    communication: Option<&Value>,
     origin: usize,
     target: usize,
     minimum_gain: f64,
 ) -> Result<Value> {
     contracts::expect(stellar, "nexus.stellar_system.v1")?;
-    contracts::expect(communication, "nexus.communication_state.v1")?;
     if origin == target {
         return Err("origin and target must be different planets".into());
     }
@@ -311,24 +424,82 @@ pub fn build_levi_request(
             "eccentricity": planet["eccentricity"],
         }))
     };
-    let observed = list(communication, "/payload/links")
-        .iter()
-        .filter_map(|link| link["normalized_array_gain"].as_f64())
-        .reduce(f64::min)
-        .ok_or("the communication state has no links")?;
+    let mut constraints = json!({
+        "mu_star_mass_solar": stellar["payload"]["star"]["mass_solar"],
+    });
+    if let Some(communication) = communication {
+        contracts::expect(communication, "nexus.communication_state.v1")?;
+        let observed = list(communication, "/payload/links")
+            .iter()
+            .filter_map(|link| link["normalized_array_gain"].as_f64())
+            .reduce(f64::min)
+            .ok_or("the communication state has no links")?;
+        constraints["minimum_communication_gain"] = minimum_gain.into();
+        constraints["observed_communication_gain"] = observed.into();
+        constraints["communication_requirement_met"] = (observed >= minimum_gain).into();
+    }
     Ok(json!({
         "schema": "nexus.trajectory_request.v1",
         "producer": integration_producer(),
         "payload": {
             "origin": body(origin)?,
             "target": body(target)?,
-            "constraints": {
-                "minimum_communication_gain": minimum_gain,
-                "observed_communication_gain": observed,
-                "communication_requirement_met": observed >= minimum_gain,
-                "mu_star_mass_solar": stellar["payload"]["star"]["mass_solar"],
-            },
+            "constraints": constraints,
         },
+    }))
+}
+
+/// Astronomical unit (IAU 2012, exact) [km].
+const AU_KM: f64 = 149_597_870.7;
+/// Nominal solar mass parameter (IAU 2015 Resolution B3) [km^3/s^2].
+const SUN_MU_KM3_S2: f64 = 1.327_124_4e11;
+
+/// Complete a trajectory request with the geometry of a policy, for LEVI.
+///
+/// A request has the size and shape of both orbits, but not their orientation,
+/// the position of the planets or the flight time. Those are scenario choices.
+/// The adapter only changes units: LEVI computes the states and the transfer.
+pub fn levi_transfer_request(request: &Value, policy: &Value) -> Result<Value> {
+    contracts::expect(request, "nexus.trajectory_request.v1")?;
+    let payload = &request["payload"];
+    let constraints = &payload["constraints"];
+    if constraints["communication_requirement_met"] == false {
+        return Err(format!(
+            "the link does not meet the requirement: gain {}, minimum {}",
+            constraints["observed_communication_gain"], constraints["minimum_communication_gain"]
+        ));
+    }
+    let endpoint = |body: &str, side: &str| -> Result<Value> {
+        let orbit = &payload[body];
+        let mut elements = json!({
+            "semimajor_axis_km": number(orbit, "semimajor_axis_au")? * AU_KM,
+            "eccentricity": number(orbit, "eccentricity")?,
+        });
+        for angle in [
+            "inclination_deg",
+            "raan_deg",
+            "argument_of_periapsis_deg",
+            "true_anomaly_deg",
+        ] {
+            elements[angle] = number(&policy[side], angle)
+                .map_err(|error| format!("policy {side}: {error}"))?
+                .into();
+        }
+        Ok(elements)
+    };
+    Ok(json!({
+        "schema": "levi.transfer_request.v1",
+        "request_id": format!(
+            "{}: {} to {}",
+            text(policy, "policy_id")?,
+            text(&payload["origin"], "id")?,
+            text(&payload["target"], "id")?
+        ),
+        "mu_km3_s2": number(constraints, "mu_star_mass_solar")? * SUN_MU_KM3_S2,
+        "time_of_flight_s": number(policy, "time_of_flight_days")? * 86_400.0,
+        "direction": text(policy, "direction")?,
+        "departure": endpoint("origin", "departure")?,
+        "arrival": endpoint("target", "arrival")?,
     }))
 }
 

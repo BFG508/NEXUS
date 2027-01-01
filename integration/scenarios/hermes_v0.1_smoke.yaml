@@ -48,10 +48,12 @@ steps:
       - integration/Cargo.toml
       - --
       - build-aegis-case
-      - ${RUN_DIR}/artifacts/scale_spartan/tactical_state.json
-      - ${RUN_DIR}/artifacts/beam/communication_state.json
       - integration/policies/aegis_from_nexus.example.json
       - ${STEP_ARTIFACT_DIR}/aegis_case.toml
+      - --tactical
+      - ${RUN_DIR}/artifacts/scale_spartan/tactical_state.json
+      - --communication
+      - ${RUN_DIR}/artifacts/beam/communication_state.json
     timeout_seconds: 120
     artifacts:
       - ${STEP_ARTIFACT_DIR}/aegis_case.toml
@@ -86,8 +88,9 @@ steps:
       - --
       - build-levi-request
       - integration/fixtures/stellar_system.json
-      - ${RUN_DIR}/artifacts/beam/communication_state.json
       - ${STEP_ARTIFACT_DIR}/trajectory_request.json
+      - --communication
+      - ${RUN_DIR}/artifacts/beam/communication_state.json
     timeout_seconds: 120
     artifacts:
       - ${STEP_ARTIFACT_DIR}/trajectory_request.json

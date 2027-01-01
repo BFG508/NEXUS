@@ -1,6 +1,18 @@
 # Changelog
 
-## 0.1.1 - 2026-09-20
+## 1.0.0 - 2026-12-25
+
+### Added
+
+- The README defines the configuration, the reports, the exit codes and what 1.x keeps compatible.
+- Tests for the fields of both reports, the command line, and the simulation of every architecture against the exact result.
+
+### Changed
+
+- A wrong command line exits with 2. An invalid configuration or a failed study still exits with 1.
+- AEGIS needs Rust 1.80 or newer.
+
+## 0.1.1 - 2026-12-13
 
 ### Fixed
 

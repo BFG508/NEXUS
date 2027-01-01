@@ -10,10 +10,19 @@ use aegis::io::write_text;
 use aegis::markov::Ctmc;
 use aegis::monte_carlo::simulate_mission;
 
+/// Start of every error about the command line.
+const USAGE: &str = "usage: ";
+
+fn usage_error(problem: impl std::fmt::Display) -> AegisError {
+    AegisError::InvalidInput(format!("{USAGE}{problem}"))
+}
+
 fn main() {
     if let Err(error) = run() {
         eprintln!("AEGIS error: {error}");
-        process::exit(1);
+        // A wrong command line is not the same as a study that fails.
+        let usage = matches!(&error, AegisError::InvalidInput(text) if text.starts_with(USAGE));
+        process::exit(if usage { 2 } else { 1 });
     }
 }
 
@@ -33,7 +42,7 @@ fn run() -> Result<(), AegisError> {
         "analyze" => command_analyze(&args[1..]),
         "monte-carlo" => command_monte_carlo(&args[1..]),
         "demo" => command_demo(),
-        other => Err(AegisError::InvalidInput(format!(
+        other => Err(usage_error(format!(
             "unknown command '{other}'; run 'aegis help'"
         ))),
     }
@@ -41,9 +50,7 @@ fn run() -> Result<(), AegisError> {
 
 fn command_validate(args: &[String]) -> Result<(), AegisError> {
     if args.len() != 1 {
-        return Err(AegisError::InvalidInput(
-            "usage: aegis validate <config.toml|config.json>".to_string(),
-        ));
+        return Err(usage_error("aegis validate <config.toml|config.json>"));
     }
     let config = config::load(&args[0])?;
     config.validate()?;
@@ -57,9 +64,7 @@ fn command_validate(args: &[String]) -> Result<(), AegisError> {
 
 fn command_analyze(args: &[String]) -> Result<(), AegisError> {
     if args.is_empty() {
-        return Err(AegisError::InvalidInput(
-            "usage: aegis analyze <config> [--output PATH]".to_string(),
-        ));
+        return Err(usage_error("aegis analyze <config> [--output PATH]"));
     }
     let config = config::load(&args[0])?;
     let output = parse_output_option(&args[1..])?;
@@ -69,8 +74,8 @@ fn command_analyze(args: &[String]) -> Result<(), AegisError> {
 
 fn command_monte_carlo(args: &[String]) -> Result<(), AegisError> {
     if args.is_empty() {
-        return Err(AegisError::InvalidInput(
-            "usage: aegis monte-carlo <config> [--runs N] [--seed N] [--output PATH]".to_string(),
+        return Err(usage_error(
+            "aegis monte-carlo <config> [--runs N] [--seed N] [--output PATH]",
         ));
     }
     let config = config::load(&args[0])?;
@@ -82,34 +87,30 @@ fn command_monte_carlo(args: &[String]) -> Result<(), AegisError> {
         match args[index].as_str() {
             "--runs" => {
                 index += 1;
-                let value = args.get(index).ok_or_else(|| {
-                    AegisError::InvalidInput("--runs requires an integer".to_string())
-                })?;
-                runs = value.parse::<u64>().map_err(|_| {
-                    AegisError::InvalidInput("--runs requires a positive integer".to_string())
-                })?;
+                let value = args
+                    .get(index)
+                    .ok_or_else(|| usage_error("--runs requires an integer"))?;
+                runs = value
+                    .parse::<u64>()
+                    .map_err(|_| usage_error("--runs requires a positive integer"))?;
             }
             "--seed" => {
                 index += 1;
-                let value = args.get(index).ok_or_else(|| {
-                    AegisError::InvalidInput("--seed requires an integer".to_string())
-                })?;
-                seed = value.parse::<u64>().map_err(|_| {
-                    AegisError::InvalidInput("--seed requires a non-negative integer".to_string())
-                })?;
+                let value = args
+                    .get(index)
+                    .ok_or_else(|| usage_error("--seed requires an integer"))?;
+                seed = value
+                    .parse::<u64>()
+                    .map_err(|_| usage_error("--seed requires a non-negative integer"))?;
             }
             "--output" => {
                 index += 1;
-                let value = args.get(index).ok_or_else(|| {
-                    AegisError::InvalidInput("--output requires a path".to_string())
-                })?;
+                let value = args
+                    .get(index)
+                    .ok_or_else(|| usage_error("--output requires a path"))?;
                 output = Some(PathBuf::from(value));
             }
-            other => {
-                return Err(AegisError::InvalidInput(format!(
-                    "unknown monte-carlo option '{other}'"
-                )))
-            }
+            other => return Err(usage_error(format!("unknown monte-carlo option '{other}'"))),
         }
         index += 1;
     }
@@ -152,9 +153,7 @@ fn parse_output_option(args: &[String]) -> Result<Option<PathBuf>, AegisError> {
     if args.len() == 2 && args[0] == "--output" {
         return Ok(Some(PathBuf::from(&args[1])));
     }
-    Err(AegisError::InvalidInput(
-        "usage: aegis analyze <config> [--output PATH]".to_string(),
-    ))
+    Err(usage_error("aegis analyze <config> [--output PATH]"))
 }
 
 fn emit(text: &str, output: Option<&Path>) -> Result<(), AegisError> {

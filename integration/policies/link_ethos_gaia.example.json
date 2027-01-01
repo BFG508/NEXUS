@@ -1,0 +1,36 @@
+{
+  "policy_id": "nexus.link.ethos_gaia.example.v1",
+  "description": "The semantic shift sets the temperature of an invented planet. This is a scenario choice, not a scientific relation.",
+  "from": "ETHOS",
+  "to": "GAIA",
+  "comparison": {
+    "reference": "ancient",
+    "target": "enlightenment"
+  },
+  "template": {
+    "planets": [
+      {
+        "pl_name": "Scenario b",
+        "hostname": "Scenario",
+        "discoverymethod": "NEXUS scenario",
+        "pl_rade": 1.0,
+        "pl_bmasse": 1.0,
+        "pl_eqt": 255.0,
+        "pl_orbper": 365.25,
+        "st_teff": 5772.0
+      }
+    ]
+  },
+  "values": [
+    {
+      "source": "/payload/concepts/*/semantic_shift",
+      "reduce": "mean",
+      "scale": 100,
+      "offset": 255,
+      "minimum": 150,
+      "maximum": 400,
+      "target": "/planets/0/pl_eqt",
+      "units": "cosine distance to K"
+    }
+  ]
+}

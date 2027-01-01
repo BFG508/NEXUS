@@ -1,0 +1,32 @@
+{
+  "policy_id": "nexus.link.astra_aegis.example.v1",
+  "description": "A hotter innermost planet makes the unit fail more often. This is a scenario choice, not a scientific relation.",
+  "from": "ASTRA",
+  "to": "AEGIS",
+  "template": {
+    "name": "nexus.link.astra_aegis.example.v1",
+    "mission_hours": 24.0,
+    "architecture": "series",
+    "monte_carlo_runs": 20000,
+    "seed": 42,
+    "components": [
+      {
+        "id": "unit",
+        "distribution": "exponential",
+        "failure_rate_per_hour": 0.0001,
+        "repair_rate_per_hour": 0.01
+      }
+    ]
+  },
+  "values": [
+    {
+      "source": "/payload/planets/*/equilibrium_temp_k",
+      "reduce": "maximum",
+      "scale": 1e-06,
+      "minimum": 1e-06,
+      "maximum": 0.01,
+      "target": "/components/0/failure_rate_per_hour",
+      "units": "K to failures per hour"
+    }
+  ]
+}

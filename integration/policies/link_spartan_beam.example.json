@@ -1,0 +1,27 @@
+{
+  "policy_id": "nexus.link.spartan_beam.example.v1",
+  "description": "A damaged asset points its antenna worse. This is a scenario choice, not a scientific relation.",
+  "from": "SPARTAN",
+  "to": "BEAM",
+  "template": {
+    "frequency_hz": 1000000000.0,
+    "cases": [
+      {
+        "target_deg": 90.0,
+        "realized_angle_deg": 90.0
+      }
+    ]
+  },
+  "values": [
+    {
+      "source": "/payload/assets/*/integrity",
+      "reduce": "mean",
+      "scale": -0.1,
+      "offset": 100,
+      "minimum": 90,
+      "maximum": 100,
+      "target": "/cases/0/realized_angle_deg",
+      "units": "percent to degrees from the array axis"
+    }
+  ]
+}

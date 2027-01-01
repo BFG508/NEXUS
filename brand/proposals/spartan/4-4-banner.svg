@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-64 -64 128 128" role="img" aria-label="SPARTAN">
+  <rect x="-64" y="-64" width="128" height="128" rx="28" fill="#1c0f0d"/>
+  <path fill="none" d="M0,-52V52" stroke="#e0b064" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><path fill="#f7efe6" d="M0,-56L8,-44L0,-36L-8,-44Z"/><path fill="none" d="M-36,-28H36" stroke="#e0b064" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><path fill="#e5483a" d="M-32,-25H32V26L16,16L0,30L-16,16L-32,26Z"/><g transform="translate(0,-6) scale(.5)"><path fill="#f7efe6" d="M-28,24L-7,-27H7L28,24H14L0,-11L-14,24Z"/></g><circle cx="-37" cy="-28" r="4.5" fill="#f7efe6"/><circle cx="37" cy="-28" r="4.5" fill="#f7efe6"/>
+</svg>

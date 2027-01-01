@@ -9,27 +9,58 @@ on:
     paths:
       - 'ATLAS/**'
       - '.github/workflows/atlas.yml'
-
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
-    container: swift:6.0.3
+    strategy:
+      fail-fast: false
+      matrix:
+        swift: ['5.9', '6.0.3', '6.1']
+    container: swift:${{ matrix.swift }}
     steps:
       - uses: actions/checkout@v7
       - name: Swift version
         run: swift --version
       - name: Test ATLASCore
-        run: swift test --package-path ATLAS
+        run: swift test -Xswiftc -warnings-as-errors --package-path ATLAS
       - name: Build portable core and CLI
-        run: swift build --package-path ATLAS
+        run: swift build -Xswiftc -warnings-as-errors --package-path ATLAS
       - name: Parse SwiftUI sources without the Apple SDK
-        run: swiftc -frontend -parse ATLAS/Sources/ATLASApp/*.swift
+        run: swiftc -frontend -parse ATLAS/src/app/*.swift
       - name: Validate preview HERMES manifest
-        run: swift run --package-path ATLAS atlas validate ATLAS/Resources/PreviewData/run_manifest.json
+        run: swift run -Xswiftc -warnings-as-errors --package-path ATLAS atlas validate ATLAS/examples/run_manifest.json
       - name: Inspect preview HERMES manifest
-        run: swift run --package-path ATLAS atlas inspect ATLAS/Resources/PreviewData/run_manifest.json
+        run: swift run -Xswiftc -warnings-as-errors --package-path ATLAS atlas inspect ATLAS/examples/run_manifest.json
       - name: Reconstruct preview timeline
-        run: swift run --package-path ATLAS atlas timeline ATLAS/Resources/PreviewData/run_manifest.json
+        run: swift run -Xswiftc -warnings-as-errors --package-path ATLAS atlas timeline ATLAS/examples/run_manifest.json
+
+  # The only job that compiles the SwiftUI app.
+  macos:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - name: Test, and draw every section of the app
+        env:
+          ATLAS_SCREENSHOTS: ${{ runner.temp }}/atlas
+        run: swift test --package-path ATLAS
+      - run: swift build -Xswiftc -warnings-as-errors --package-path ATLAS --product ATLASApp
+      - run: swift run --package-path ATLAS atlas inspect ATLAS/examples/run_manifest.json
+      - name: Open the app and take a picture of the screen
+        run: |
+          ATLAS/.build/debug/ATLASApp &
+          app=$!
+          sleep 15
+          kill -0 "$app"
+          screencapture -x "${RUNNER_TEMP}/atlas/screen.png"
+          kill "$app"
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: atlas-app
+          path: ${{ runner.temp }}/atlas
+          if-no-files-found: error

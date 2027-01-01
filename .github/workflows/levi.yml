@@ -4,15 +4,28 @@ on:
     paths: ['LEVI/**', '.github/workflows/levi.yml']
   pull_request:
     paths: ['LEVI/**', '.github/workflows/levi.yml']
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
   test:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-latest, macos-latest]
+        release: [R2024a]
+        include:
+          - os: ubuntu-24.04
+            release: R2021b
+          - os: ubuntu-24.04
+            release: latest
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
       - uses: matlab-actions/setup-matlab@v3
+        with:
+          release: ${{ matrix.release }}
       - uses: matlab-actions/run-command@v3
         with:
-          command: addpath('LEVI/func'); results = runtests('LEVI/tests'); assertSuccess(results)
+          command: addpath('LEVI/src'); results = runtests('LEVI/tests'); assertSuccess(results)

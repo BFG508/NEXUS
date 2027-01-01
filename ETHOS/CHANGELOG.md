@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.1.1] - 2027-01-01
+
+### Changed
+- The README holds the method, the steps to add a corpus and the stability rules that were in `docs/`.
+- `notebooks/` is now `examples/`, the bibliography is at the top, and the synthetic texts share one folder.
+- The project has a logo.
+
+### Fixed
+- The pipeline no longer prints an error of Git when it runs outside a checkout.
+
 ## [1.1.0] - 2026-09-06
 
 ### Fixed

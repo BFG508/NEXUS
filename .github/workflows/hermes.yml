@@ -4,27 +4,36 @@ on:
     paths: ['HERMES/**', 'integration/scenarios/**', '.github/workflows/hermes.yml']
   pull_request:
     paths: ['HERMES/**', 'integration/scenarios/**', '.github/workflows/hermes.yml']
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
   test:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-latest, macos-latest]
+        go: [stable]
+        include:
+          - os: ubuntu-24.04
+            go: '1.22.x'
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     defaults:
       run:
+        shell: bash
         working-directory: HERMES
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v5
         with:
-          go-version: '1.22.x'
+          go-version: ${{ matrix.go }}
           cache: false
       - name: Formatting and vet
         run: |
           test -z "$(gofmt -l .)"
           go vet ./...
-          GOOS=windows go vet ./...
       - name: Unit and end-to-end tests with the race detector
         run: go test -race ./...
       - name: Validate the NEXUS smoke scenario (integration.yml runs it)
-        run: go run ./cmd/hermes validate ../integration/scenarios/hermes_v0.1_smoke.yaml
+        run: go run ./src/hermes validate ../integration/scenarios/hermes_v0.1_smoke.yaml

@@ -1,0 +1,301 @@
+# Every project in one chain, with its real program. ATLAS reads the run that HERMES records.
+# Needs every runtime: Rust, Julia 1.10, R, MATLAB, a JDK and sbt, GnuCOBOL and Python 3.9.
+#
+#   ETHOS -> ASTRA -> GAIA -> EDEN -> SCALE -> SPARTAN -> BEAM -> AEGIS
+#            ASTRA and BEAM -> LEVI
+version: 1
+name: nexus-native-chain
+seed: 42
+working_directory: ../..
+
+steps:
+  adapters:
+    command: cargo
+    args: [build, --quiet, --locked, --manifest-path, integration/Cargo.toml]
+    timeout_seconds: 600
+
+  # The synthetic corpus of the ETHOS tests, with the results in the run directory.
+  ethos:
+    command: sh
+    args:
+      - -ec
+      - 'sed -e "s|^root = .*|root = \"$1/ETHOS\"|" -e "s|^results_dir = .*|results_dir = \"$2/results\"|" ETHOS/config/pipeline_test.toml > "$2/pipeline.toml"; julia --project=ETHOS ETHOS/scripts/run_pipeline.jl "$2/pipeline.toml"'
+      - sh
+      - ${WORKING_DIR}
+      - ${STEP_ARTIFACT_DIR}
+    timeout_seconds: 900
+    artifacts:
+      - ${STEP_ARTIFACT_DIR}/results/tables/semantic_shift.csv
+
+  star:
+    command: cargo
+    depends_on: [adapters, ethos]
+    args:
+      - run
+      - --quiet
+      - --manifest-path
+      - integration/Cargo.toml
+      - --
+      - link
+      - integration/policies/link_ethos_astra.example.json
+      - ${RUN_DIR}/artifacts/ethos/results
+      - ${STEP_ARTIFACT_DIR}/request.json
+      - --seed
+      - ${SEED}
+    timeout_seconds: 120
+    artifacts:
+      - ${STEP_ARTIFACT_DIR}/request.json
+
+  astra:
+    command: julia
+    depends_on: [star]
+    args:
+      - integration/adapters/astra_to_nexus.jl
+      - ${RUN_DIR}/artifacts/star/request.json
+      - ${STEP_ARTIFACT_DIR}/stellar_system.json
+    timeout_seconds: 900
+    artifacts:
+      - ${STEP_ARTIFACT_DIR}/stellar_system.json
+
+  catalog:
+    command: cargo
+    depends_on: [astra]
+    args:
+      - run
+      - --quiet
+      - --manifest-path
+      - integration/Cargo.toml
+      - --
+      - stellar-to-gaia-csv
+      - ${RUN_DIR}/artifacts/astra/stellar_system.json
+      - ${STEP_ARTIFACT_DIR}/catalog.csv
+    timeout_seconds: 120
+    artifacts:
+      - ${STEP_ARTIFACT_DIR}/catalog.csv
+
+  # R starts in GAIA/ so that renv finds the packages of the project.
+  gaia:
+    command: sh
+    depends_on: [catalog]
+    args:
+      - -ec
+      - 'cd GAIA; Rscript scripts/process_data.R --input="$1" --output="$3/clean.csv"; Rscript ../integration/adapters/gaia_export_habitability.R "$3/clean.csv" "$3/habitability.json" "$2"'
+      - sh
+      - ${RUN_DIR}/artifacts/catalog/catalog.csv
+      - ${RUN_DIR}/artifacts/astra/stellar_system.json
+      - ${STEP_ARTIFACT_DIR}
+    timeout_seconds: 300
+    artifacts:
+      - ${STEP_ARTIFACT_DIR}/habitability.json
+
+  society:
+    command: cargo
+    depends_on: [gaia]
+    args:
+      - run
+      - --quiet
+      - --manifest-path
+      - integration/Cargo.toml
+      - --
+      - link
+      - integration/policies/link_gaia_eden.example.json
+      - ${RUN_DIR}/artifacts/gaia/habitability.json
+      - ${STEP_ARTIFACT_DIR}/eden.toml
+      - --seed
+      - ${SEED}
+    timeout_seconds: 120
+    artifacts:
+      - ${STEP_ARTIFACT_DIR}/eden.toml
+
+  eden:
+    command: julia
+    depends_on: [society]
+    args:
+      - --project=EDEN
+      - EDEN/scripts/run_configured.jl
+      - ${RUN_DIR}/artifacts/society/eden.toml
+      - ${STEP_ARTIFACT_DIR}/metrics.csv
+    timeout_seconds: 900
+    artifacts:
+      - ${STEP_ARTIFACT_DIR}/metrics.csv
+
+  dice:
+    command: cargo
+    depends_on: [eden]
+    args:
+      - run
+      - --quiet
+      - --manifest-path
+      - integration/Cargo.toml
+      - --
+      - link
+      - integration/policies/link_eden_scale.example.json
+      - ${RUN_DIR}/artifacts/eden/metrics.csv
+      - ${STEP_ARTIFACT_DIR}/rolls.txt
+      - --seed
+      - ${SEED}
+    timeout_seconds: 120
+    artifacts:
+      - ${STEP_ARTIFACT_DIR}/rolls.txt
+
+  scale:
+    command: sh
+    depends_on: [dice]
+    args:
+      - -ec
+      - 'cd SCALE; sbt "run $(cat "$1") --output $2"'
+      - sh
+      - ${RUN_DIR}/artifacts/dice/rolls.txt
+      - ${STEP_ARTIFACT_DIR}/rolls.json
+    timeout_seconds: 900
+    artifacts:
+      - ${STEP_ARTIFACT_DIR}/rolls.json
+
+  damage:
+    command: cargo
+    depends_on: [scale]
+    args:
+      - run
+      - --quiet
+      - --manifest-path
+      - integration/Cargo.toml
+      - --
+      - link
+      - integration/policies/link_scale_spartan.example.json
+      - ${RUN_DIR}/artifacts/scale/rolls.json
+      - ${STEP_ARTIFACT_DIR}/spartan_import.txt
+    timeout_seconds: 120
+    artifacts:
+      - ${STEP_ARTIFACT_DIR}/spartan_import.txt
+
+  # A new fleet, and then the damaged asset joins it. The database must hold what the link wrote.
+  spartan:
+    command: sh
+    depends_on: [damage]
+    args:
+      - -ec
+      - 'run() { cargo run --quiet --locked --manifest-path SPARTAN/Cargo.toml -- "$@"; }; run build "$1"; run generate --output "$1/spartan_init.txt" --records 6 --seed "$2"; cp "$3" "$1"; cd "$1"; ./spartan_core --init; ./spartan_import_tool; ./spartan_snapshot_tool; grep -qxFf "$3" spartan_snapshot.txt'
+      - sh
+      - ${STEP_ARTIFACT_DIR}
+      - ${SEED}
+      - ${RUN_DIR}/artifacts/damage/spartan_import.txt
+    timeout_seconds: 300
+    artifacts:
+      - ${STEP_ARTIFACT_DIR}/spartan_snapshot.txt
+
+  state:
+    command: cargo
+    depends_on: [spartan]
+    args:
+      - run
+      - --quiet
+      - --manifest-path
+      - integration/Cargo.toml
+      - --
+      - spartan-snapshot
+      - ${RUN_DIR}/artifacts/spartan/spartan_snapshot.txt
+      - ${STEP_ARTIFACT_DIR}/tactical_state.json
+      - --pointing
+      - integration/policies/spartan_pointing.example.json
+    timeout_seconds: 120
+    artifacts:
+      - ${STEP_ARTIFACT_DIR}/tactical_state.json
+
+  beam:
+    command: cargo
+    depends_on: [state]
+    args:
+      - run
+      - --quiet
+      - --manifest-path
+      - integration/Cargo.toml
+      - --
+      - beam-from-tactical
+      - ${RUN_DIR}/artifacts/state/tactical_state.json
+      - ${STEP_ARTIFACT_DIR}/communication_state.json
+    timeout_seconds: 120
+    artifacts:
+      - ${STEP_ARTIFACT_DIR}/communication_state.json
+
+  aegis_case:
+    command: cargo
+    depends_on: [state, beam]
+    args:
+      - run
+      - --quiet
+      - --manifest-path
+      - integration/Cargo.toml
+      - --
+      - build-aegis-case
+      - integration/policies/aegis_from_nexus.example.json
+      - ${STEP_ARTIFACT_DIR}/aegis_case.toml
+      - --tactical
+      - ${RUN_DIR}/artifacts/state/tactical_state.json
+      - --communication
+      - ${RUN_DIR}/artifacts/beam/communication_state.json
+    timeout_seconds: 120
+    artifacts:
+      - ${STEP_ARTIFACT_DIR}/aegis_case.toml
+
+  aegis:
+    command: cargo
+    depends_on: [aegis_case]
+    args:
+      - run
+      - --quiet
+      - --locked
+      - --manifest-path
+      - AEGIS/Cargo.toml
+      - --
+      - analyze
+      - ${RUN_DIR}/artifacts/aegis_case/aegis_case.toml
+      - --output
+      - ${STEP_ARTIFACT_DIR}/aegis_analysis.json
+    timeout_seconds: 600
+    artifacts:
+      - ${STEP_ARTIFACT_DIR}/aegis_analysis.json
+
+  levi_request:
+    command: cargo
+    depends_on: [astra, beam]
+    args:
+      - run
+      - --quiet
+      - --manifest-path
+      - integration/Cargo.toml
+      - --
+      - build-levi-request
+      - ${RUN_DIR}/artifacts/astra/stellar_system.json
+      - ${STEP_ARTIFACT_DIR}/trajectory_request.json
+      - --communication
+      - ${RUN_DIR}/artifacts/beam/communication_state.json
+    timeout_seconds: 120
+    artifacts:
+      - ${STEP_ARTIFACT_DIR}/trajectory_request.json
+
+  levi_geometry:
+    command: cargo
+    depends_on: [levi_request]
+    args:
+      - run
+      - --quiet
+      - --manifest-path
+      - integration/Cargo.toml
+      - --
+      - levi-transfer-request
+      - ${RUN_DIR}/artifacts/levi_request/trajectory_request.json
+      - integration/policies/levi_geometry.example.json
+      - ${STEP_ARTIFACT_DIR}/transfer_request.json
+    timeout_seconds: 120
+    artifacts:
+      - ${STEP_ARTIFACT_DIR}/transfer_request.json
+
+  levi:
+    command: matlab
+    depends_on: [levi_geometry]
+    args:
+      - -batch
+      - "addpath('LEVI/src'); result = solveTransfer('${RUN_DIR}/artifacts/levi_geometry/transfer_request.json', '${STEP_ARTIFACT_DIR}/transfer.json'); assert(strcmp(result.status, 'ok')); assert(result.arrival_error_km < 1)"
+    timeout_seconds: 600
+    artifacts:
+      - ${STEP_ARTIFACT_DIR}/transfer.json

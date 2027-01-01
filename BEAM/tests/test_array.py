@@ -2,64 +2,64 @@ import math
 
 import pytest
 
-from beam.array import array_factor, half_power_beamwidth_deg, progressive_phase_shift
+from beam.array import arrayFactor, halfPowerBeamwidthDeg, progressivePhaseShift
 
 
-def test_commanded_direction_is_array_peak():
+def test_commandedDirectionIsArrayPeak():
     theta = 70.0
-    phase = progressive_phase_shift(theta)
-    assert array_factor(theta, phase) == pytest.approx(1.0, abs=1e-10)
+    phase = progressivePhaseShift(theta)
+    assert arrayFactor(theta, phase) == pytest.approx(1.0, abs=1e-10)
 
 
-def test_pointing_error_reduces_gain():
+def test_pointingErrorReducesGain():
     target = 90.0
-    phase = progressive_phase_shift(105.0)
-    assert array_factor(target, phase) < 0.5
+    phase = progressivePhaseShift(105.0)
+    assert arrayFactor(target, phase) < 0.5
 
 
-def test_beamwidth_and_input_validation():
-    assert 5.0 < half_power_beamwidth_deg() < 20.0
+def test_beamwidthAndInputValidation():
+    assert 5.0 < halfPowerBeamwidthDeg() < 20.0
     with pytest.raises(ValueError):
-        progressive_phase_shift(90.0, frequency_hz=0)
+        progressivePhaseShift(90.0, frequencyHz=0)
     with pytest.raises(ValueError):
-        array_factor(90.0, 0.0, n_elements=0)
+        arrayFactor(90.0, 0.0, nElements=0)
 
 
 @pytest.mark.parametrize("frequency", [0.0, -1.0, math.nan, math.inf])
-def test_all_equations_reject_invalid_frequency(frequency):
+def test_allEquationsRejectInvalidFrequency(frequency):
     for equation in (
-        lambda: progressive_phase_shift(90.0, frequency_hz=frequency),
-        lambda: array_factor(90.0, 0.0, frequency_hz=frequency),
-        lambda: half_power_beamwidth_deg(frequency_hz=frequency),
+        lambda: progressivePhaseShift(90.0, frequencyHz=frequency),
+        lambda: arrayFactor(90.0, 0.0, frequencyHz=frequency),
+        lambda: halfPowerBeamwidthDeg(frequencyHz=frequency),
     ):
         with pytest.raises(ValueError):
             equation()
 
 
 @pytest.mark.parametrize("spacing", [0.0, -1.0, math.nan, math.inf])
-def test_all_equations_reject_invalid_spacing(spacing):
+def test_allEquationsRejectInvalidSpacing(spacing):
     for equation in (
-        lambda: progressive_phase_shift(90.0, spacing_m=spacing),
-        lambda: array_factor(90.0, 0.0, spacing_m=spacing),
-        lambda: half_power_beamwidth_deg(spacing_m=spacing),
+        lambda: progressivePhaseShift(90.0, spacingM=spacing),
+        lambda: arrayFactor(90.0, 0.0, spacingM=spacing),
+        lambda: halfPowerBeamwidthDeg(spacingM=spacing),
     ):
         with pytest.raises(ValueError):
             equation()
 
 
 @pytest.mark.parametrize("count", [0, -1, 1.5, True])
-def test_invalid_element_counts_are_rejected(count):
+def test_invalidElementCountsAreRejected(count):
     with pytest.raises(ValueError):
-        array_factor(90.0, 0.0, n_elements=count)
+        arrayFactor(90.0, 0.0, nElements=count)
     with pytest.raises(ValueError):
-        half_power_beamwidth_deg(n_elements=count)
+        halfPowerBeamwidthDeg(nElements=count)
 
 
-def test_nonfinite_angles_are_rejected():
+def test_nonfiniteAnglesAreRejected():
     for value in (math.nan, math.inf, -math.inf):
         with pytest.raises(ValueError):
-            progressive_phase_shift(value)
+            progressivePhaseShift(value)
         with pytest.raises(ValueError):
-            array_factor(value, 0.0)
+            arrayFactor(value, 0.0)
         with pytest.raises(ValueError):
-            array_factor(90.0, value)
+            arrayFactor(90.0, value)

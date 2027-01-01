@@ -1,0 +1,168 @@
+# ASTRA to GAIA, and ETHOS to EDEN, with their real programs.
+# Needs Rust, Julia 1.10 with the three Julia projects instantiated, and R with the GAIA packages.
+version: 1
+name: nexus-native-models
+seed: 42
+working_directory: ../..
+
+steps:
+  adapters:
+    command: cargo
+    args: [build, --quiet, --locked, --manifest-path, integration/Cargo.toml]
+    timeout_seconds: 600
+
+  astra:
+    command: julia
+    args:
+      - integration/adapters/astra_to_nexus.jl
+      - ${SEED}
+      - ${STEP_ARTIFACT_DIR}/stellar_system.json
+    timeout_seconds: 900
+    artifacts:
+      - ${STEP_ARTIFACT_DIR}/stellar_system.json
+
+  gaia_catalog:
+    command: cargo
+    depends_on: [adapters, astra]
+    args:
+      - run
+      - --quiet
+      - --manifest-path
+      - integration/Cargo.toml
+      - --
+      - stellar-to-gaia-csv
+      - ${RUN_DIR}/artifacts/astra/stellar_system.json
+      - ${STEP_ARTIFACT_DIR}/catalog.csv
+    timeout_seconds: 120
+    artifacts:
+      - ${STEP_ARTIFACT_DIR}/catalog.csv
+
+  # R starts in GAIA/ so that renv finds the packages of the project.
+  gaia:
+    command: sh
+    depends_on: [gaia_catalog]
+    args:
+      - -ec
+      - 'cd GAIA; Rscript scripts/process_data.R --input="$1" --output="$3/clean.csv"; Rscript ../integration/adapters/gaia_export_habitability.R "$3/clean.csv" "$3/habitability.json" "$2"'
+      - sh
+      - ${RUN_DIR}/artifacts/gaia_catalog/catalog.csv
+      - ${RUN_DIR}/artifacts/astra/stellar_system.json
+      - ${STEP_ARTIFACT_DIR}
+    timeout_seconds: 300
+    artifacts:
+      - ${STEP_ARTIFACT_DIR}/habitability.json
+
+  # The synthetic corpus of the ETHOS tests, with the results in the run directory.
+  ethos:
+    command: sh
+    args:
+      - -ec
+      - 'sed -e "s|^root = .*|root = \"$1/ETHOS\"|" -e "s|^results_dir = .*|results_dir = \"$2/results\"|" ETHOS/config/pipeline_test.toml > "$2/pipeline.toml"; julia --project=ETHOS ETHOS/scripts/run_pipeline.jl "$2/pipeline.toml"'
+      - sh
+      - ${WORKING_DIR}
+      - ${STEP_ARTIFACT_DIR}
+    timeout_seconds: 900
+    artifacts:
+      - ${STEP_ARTIFACT_DIR}/results/tables/semantic_shift.csv
+
+  profile:
+    command: cargo
+    depends_on: [adapters, ethos]
+    args:
+      - run
+      - --quiet
+      - --manifest-path
+      - integration/Cargo.toml
+      - --
+      - ethos-export-profile
+      - ${RUN_DIR}/artifacts/ethos/results
+      - ancient
+      - enlightenment
+      - ${STEP_ARTIFACT_DIR}/profile.json
+    timeout_seconds: 120
+    artifacts:
+      - ${STEP_ARTIFACT_DIR}/profile.json
+
+  initialization:
+    command: cargo
+    depends_on: [profile]
+    args:
+      - run
+      - --quiet
+      - --manifest-path
+      - integration/Cargo.toml
+      - --
+      - ethos-to-eden
+      - ${RUN_DIR}/artifacts/profile/profile.json
+      - integration/policies/ethos_to_eden.example.json
+      - ${STEP_ARTIFACT_DIR}/initialization.json
+      - --population-size
+      - '120'
+    timeout_seconds: 120
+    artifacts:
+      - ${STEP_ARTIFACT_DIR}/initialization.json
+
+  eden_config:
+    command: cargo
+    depends_on: [initialization]
+    args:
+      - run
+      - --quiet
+      - --manifest-path
+      - integration/Cargo.toml
+      - --
+      - eden-initialization-to-config
+      - ${RUN_DIR}/artifacts/initialization/initialization.json
+      - ${STEP_ARTIFACT_DIR}/eden.toml
+      - --generations
+      - '40'
+      - --seed
+      - ${SEED}
+    timeout_seconds: 120
+    artifacts:
+      - ${STEP_ARTIFACT_DIR}/eden.toml
+
+  eden:
+    command: julia
+    depends_on: [eden_config]
+    args:
+      - --project=EDEN
+      - EDEN/scripts/run_configured.jl
+      - ${RUN_DIR}/artifacts/eden_config/eden.toml
+      - ${STEP_ARTIFACT_DIR}/metrics.csv
+    timeout_seconds: 900
+    artifacts:
+      - ${STEP_ARTIFACT_DIR}/metrics.csv
+
+  society:
+    command: cargo
+    depends_on: [eden]
+    args:
+      - run
+      - --quiet
+      - --manifest-path
+      - integration/Cargo.toml
+      - --
+      - eden-export-state
+      - ${RUN_DIR}/artifacts/eden/metrics.csv
+      - ${STEP_ARTIFACT_DIR}/society_state.json
+    timeout_seconds: 120
+    artifacts:
+      - ${STEP_ARTIFACT_DIR}/society_state.json
+
+  contracts:
+    command: cargo
+    depends_on: [gaia, society]
+    args:
+      - run
+      - --quiet
+      - --manifest-path
+      - integration/Cargo.toml
+      - --
+      - validate
+      - ${RUN_DIR}/artifacts/astra/stellar_system.json
+      - ${RUN_DIR}/artifacts/gaia/habitability.json
+      - ${RUN_DIR}/artifacts/profile/profile.json
+      - ${RUN_DIR}/artifacts/initialization/initialization.json
+      - ${RUN_DIR}/artifacts/society/society_state.json
+    timeout_seconds: 120

@@ -1,6 +1,14 @@
 # Changelog
 
-## v0.3.1 - 2026-09-18
+## v1.0.0 - 2026-12-31
+
+- The configuration file accepts every field of `SimulationParameters` and the payoffs of the game. It only had eight of them, so spatial, biological and synchronous runs needed Julia code.
+- A value of the wrong type is an error that names its key. Fractional integers and booleans are not converted.
+- EDEN no longer depends on GLMakie and CairoMakie. The two scripts that draw install them in `scripts/graphics/`, which pins a version of IntervalArithmetic that loads without warnings.
+- The README defines the configuration file, the model and what 1.x keeps stable. It replaces the two documents of `docs/`.
+- `notebooks/` is now `examples/`. `scripts/bootstrap.jl` is gone, because `Pkg.instantiate()` does the same.
+
+## v0.3.1 - 2026-12-20
 
 - `run_configured.jl` applies the `genome_centers` of its configuration. They used to be ignored.
 - Added `initial_genomes` to `SimulationParameters`. A genome outside the region of its doctrine is an error instead of being moved without notice.

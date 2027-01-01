@@ -1,0 +1,16 @@
+# Environment of the two scripts that draw. EDEN itself does not need Makie.
+[deps]
+Agents = "46ada45e-f475-11e8-01d0-f70cc89e6671"
+CSV = "336ed68f-0bac-5ca0-87d4-7b16caf5d00b"
+CairoMakie = "13f3f980-e62b-5c42-98c6-ff1f3baf88f0"
+DataFrames = "a93c6f00-e57d-5684-b7b6-d8193f3e46c0"
+EDEN = "b62cdd73-7a53-4ea0-9c4a-71b12e4a8f42"
+GLMakie = "e9467ef8-e4e7-5192-8a1a-b1aee30e663a"
+IntervalArithmetic = "d1acc4aa-44c8-5952-acd4-ba5d80a2a253"
+
+[compat]
+CairoMakie = "0.15"
+GLMakie = "0.13"
+# Makie loads it. Since 1.0 it has an extension that needs Makie, and Julia 1.10
+# warns about that cycle.
+IntervalArithmetic = "0.22, 0.23"

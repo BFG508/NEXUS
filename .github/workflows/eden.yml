@@ -4,19 +4,33 @@ on:
     paths: ['EDEN/**', '.github/workflows/eden.yml']
   pull_request:
     paths: ['EDEN/**', '.github/workflows/eden.yml']
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
   test:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-latest, macos-latest]
+        julia: ['1']
+        include:
+          - os: ubuntu-24.04
+            julia: '1.10'
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
     timeout-minutes: 45
-    env:
-      GKSwstype: '100'
-      JULIA_PKG_PRECOMPILE_AUTO: '0'
     steps:
       - uses: actions/checkout@v7
       - uses: julia-actions/setup-julia@v2
         with:
-          version: '1.10'
+          version: ${{ matrix.julia }}
       - uses: julia-actions/cache@v2
-      - run: julia --project=EDEN -e 'using Pkg; Pkg.instantiate(); Pkg.test(; julia_args=["--compiled-modules=no"])'
+      - run: julia --project=EDEN -e 'using Pkg; Pkg.instantiate()'
+      # A warning of the project or of its tests fails the job.
+      - name: Tests
+        run: |
+          julia --project=EDEN -e 'using Pkg; Pkg.test()' 2>&1 | tee "${RUNNER_TEMP}/tests.log"
+          ! grep -n "Warning:" "${RUNNER_TEMP}/tests.log"

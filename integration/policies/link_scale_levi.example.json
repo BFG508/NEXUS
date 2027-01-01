@@ -1,0 +1,40 @@
+{
+  "policy_id": "nexus.link.scale_levi.example.v1",
+  "description": "Every point of the first roll adds one day to the transfer. This is a scenario choice, not a scientific relation.",
+  "from": "SCALE",
+  "to": "LEVI",
+  "template": {
+    "schema": "levi.transfer_request.v1",
+    "request_id": "nexus.link.scale_levi.example.v1",
+    "mu_km3_s2": 132712440000.0,
+    "time_of_flight_s": 22464000.0,
+    "direction": "short",
+    "departure": {
+      "semimajor_axis_km": 149597870.7,
+      "eccentricity": 0.0167,
+      "inclination_deg": 0.0,
+      "raan_deg": 0.0,
+      "argument_of_periapsis_deg": 0.0,
+      "true_anomaly_deg": 0.0
+    },
+    "arrival": {
+      "semimajor_axis_km": 227939200.0,
+      "eccentricity": 0.0934,
+      "inclination_deg": 0.0,
+      "raan_deg": 0.0,
+      "argument_of_periapsis_deg": 0.0,
+      "true_anomaly_deg": 150.0
+    }
+  },
+  "values": [
+    {
+      "source": "/rolls/0/total",
+      "scale": 86400,
+      "offset": 22464000,
+      "minimum": 17280000,
+      "maximum": 34560000,
+      "target": "/time_of_flight_s",
+      "units": "points to seconds"
+    }
+  ]
+}

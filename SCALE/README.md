@@ -1,5 +1,6 @@
-# SCALE 🎲
+<p><img src="brand/logo.svg" alt="SCALE logo" width="96"></p>
 
+# SCALE
 **S**cala **C**alculator **A**nd **L**uck **E**ngine
 
 SCALE is an experimental Scala framework for parsing/evaluating dice notation while exploring stochastic state transitions, contextual entities, scalar Kalman fusion, and PI-based variance compensation. The project combines a command-line engine with JSON-driven state.
@@ -55,7 +56,7 @@ A NEXUS stochastic-event payload is an interchange record, not a claim that ever
 
 JSON state under `data/` provides repository fixtures for entities/environment scenarios. For repeatable stochastic studies, preserve the input JSON, command/configuration, JVM/Scala dependency state, and any explicit seed path used by the experiment.
 
-`SecureRandom` has no seed, so a session cannot be repeated. Tests validate bounds and logic rather than asserting a particular random sequence.
+Dice come from `SecureRandom` by default, which has no seed and cannot be repeated. `--seed N`, or `seed N` in the interactive session, switches to `java.util.Random`. The Java specification fixes its sequence, so the same seed gives the same dice on every JVM.
 
 ## JVM and Scala requirements
 
@@ -63,7 +64,7 @@ Current build targets Scala 2.13.12 through `sbt`.
 
 Recommended local toolchain:
 
-- JDK 17;
+- JDK 11 or newer, up to 21;
 - sbt 1.9.9, set in `project/build.properties`.
 
 Compile/test with:
@@ -77,29 +78,24 @@ sbt test
 
 ```text
 SCALE/
-├── data/
-│   ├── astra_entities.json        ASTRA compatibility payload
-│   ├── entities.json              Entity fixture
-│   └── environment.json           Markov environment fixture
+├── README.md, CHANGELOG.md, VERSION
+├── build.sbt, project/build.properties
+├── brand/logo.svg
 ├── src/
-│   ├── main/scala/
-│   │   ├── DiceEngine.scala
-│   │   ├── DiceParser.scala
-│   │   ├── EntityManager.scala
-│   │   ├── EntropyFusionFilter.scala
-│   │   ├── ExpectedValue.scala
-│   │   ├── KarmaController.scala
-│   │   ├── Main.scala
-│   │   ├── MarkovEngine.scala
-│   │   ├── Models.scala
-│   │   ├── StateManager.scala
-│   │   └── TelemetryVisualizer.scala
-│   └── test/scala/
-│       └── DiceEngineTest.scala
-├── build.sbt
-├── CHANGELOG.md
-├── VERSION
-└── README.md
+│   ├── Main.scala                 Interactive session
+│   ├── Cli.scala                  Commands for scripts
+│   ├── DiceParser.scala           Grammar of the expressions
+│   ├── DiceEngine.scala           Rolls and random sources
+│   ├── ExpectedValue.scala        Exact means
+│   ├── EntropyFusionFilter.scala  Optional entropy fusion
+│   ├── KarmaController.scala      PI controller of the luck
+│   ├── MarkovEngine.scala         Environment states
+│   ├── EntityManager.scala        Entities and their attributes
+│   ├── StateManager.scala         Macros and the saved session
+│   ├── TelemetryVisualizer.scala  Histograms in the terminal
+│   └── Models.scala               Shared data types
+├── data/                          Example entities and environment
+└── tests/                         ScalaTest suites
 ```
 
 ## Usage
@@ -119,7 +115,18 @@ scale> load entities characters.json
 scale> load environment weather.json
 scale> telemetry show
 scale> fusion on
+scale> seed 42
 ```
+
+### Rolls for scripts
+
+`roll` evaluates the expressions once and writes a JSON document. It uses no karma and no macros:
+
+```bash
+sbt "run roll --seed 7 --output rolls.json integrity=0-4d6 2d20kh1+5"
+```
+
+`--fusion` uses the entropy filter. Without `--output` the document goes to standard output, where `sbt` mixes it with its own messages.
 
 Run the tests with:
 
@@ -129,9 +136,31 @@ sbt test
 
 ## Tests and CI
 
-`src/test/scala/DiceEngineTest.scala` is a ScalaTest suite covering parser/evaluator behavior, keep-high logic, limits, uniformity of the default dice, exact expected values, environment validation, bounded entropy fusion, and the PI controller.
+`tests/DiceEngineTest.scala` is a ScalaTest suite covering parser/evaluator behavior, keep-high logic, limits, uniformity of the default dice, exact expected values, environment validation, bounded entropy fusion, and the PI controller. `CliTest.scala` covers seeds, the JSON document and the exit codes.
 
-`.github/workflows/scale.yml` configures JDK 17/sbt, and runs the tests.
+`.github/workflows/scale.yml` runs the tests with Java 21 on Linux, Windows and macOS, and with Java 11 on Linux.
+
+## Stability
+
+SCALE 1.x keeps these stable:
+
+- the dice grammar, its limits and the rule that every face of a default die is equally likely;
+- the `version` and `roll` commands, with exit codes 0 for success, 1 for an invalid expression and 2 for a wrong command line;
+- the dice that a seed gives for the same expressions, with and without fusion;
+- the JSON formats of entities and environments;
+- the `scale.rolls.v1` document. A 1.x release may add fields to it.
+
+| Field of `scale.rolls.v1` | Meaning |
+| --- | --- |
+| `schema`, `scale_version` | Identify the document and its producer |
+| `seed` | Seed as text, or `null` for unpredictable dice |
+| `fusion` | Whether the entropy filter was on. If true, the dice are not fair |
+| `rolls[].name`, `rolls[].expression` | Name and notation of each roll |
+| `rolls[].individual_rolls`, `rolls[].kept_rolls` | Every die, and the dice that count |
+| `rolls[].expected_mean` | Exact mean of the notation with fair dice |
+| `rolls[].total` | Result |
+
+The interactive session is for people, and its text may change. It holds one state per process: macros, karma, entities and environment. CI tests Java 21 on Linux, Windows and macOS, and Java 11 on Linux.
 
 ## Important modeling assumptions
 

@@ -1,5 +1,7 @@
 using Pkg
-Pkg.activate(joinpath(@__DIR__, ".."))
+Pkg.activate(joinpath(@__DIR__, "graphics"))
+Pkg.develop(path = joinpath(@__DIR__, ".."))
+Pkg.instantiate()
 
 using Agents
 using EDEN
@@ -33,7 +35,7 @@ function main()
         agent_size = 8,
         add_controls = true,
         dt = 1:10,
-        axis = (title = "EDEN v0.2 spatial evolutionary dynamics",),
+        axis = (title = "EDEN spatial evolutionary dynamics",),
     )
     screen = GLMakie.Screen()
     display(screen, fig)

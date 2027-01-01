@@ -1,0 +1,37 @@
+{
+  "policy_id": "nexus.link.ethos_aegis.example.v1",
+  "description": "A larger semantic shift slows the repairs. This is a scenario choice, not a scientific relation.",
+  "from": "ETHOS",
+  "to": "AEGIS",
+  "comparison": {
+    "reference": "ancient",
+    "target": "enlightenment"
+  },
+  "template": {
+    "name": "nexus.link.ethos_aegis.example.v1",
+    "mission_hours": 24.0,
+    "architecture": "series",
+    "monte_carlo_runs": 20000,
+    "seed": 42,
+    "components": [
+      {
+        "id": "unit",
+        "distribution": "exponential",
+        "failure_rate_per_hour": 0.0001,
+        "repair_rate_per_hour": 0.01
+      }
+    ]
+  },
+  "values": [
+    {
+      "source": "/payload/concepts/*/semantic_shift",
+      "reduce": "mean",
+      "scale": -0.01,
+      "offset": 0.02,
+      "minimum": 0.001,
+      "maximum": 0.02,
+      "target": "/components/0/repair_rate_per_hour",
+      "units": "cosine distance to repairs per hour"
+    }
+  ]
+}

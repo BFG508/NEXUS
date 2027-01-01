@@ -25,16 +25,27 @@ Releases are immutable. They appear on GitHub in this order because each one has
 | 2026-09-09 | `hermes-v0.1.0` | HERMES v0.1.0 |
 | 2026-09-10 | `aegis-v0.1.0` | AEGIS v0.1.0 |
 | 2026-09-11 | `atlas-v0.1.0` | ATLAS v0.1.0 |
-| 2026-09-12 | `beam-v0.1.1` | BEAM v0.1.1 |
-| 2026-09-13 | `levi-v0.1.1` | LEVI v0.1.1 |
-| 2026-09-14 | `spartan-v0.1.1` | SPARTAN v0.1.1 |
-| 2026-09-15 | `gaia-v0.1.1` | GAIA v0.1.1 |
-| 2026-09-16 | `scale-v0.1.1` | SCALE v0.1.1 |
-| 2026-09-17 | `astra-v0.1.1` | ASTRA v0.1.1 |
-| 2026-09-18 | `eden-v0.3.1` | EDEN v0.3.1 |
-| 2026-09-19 | `hermes-v0.1.1` | HERMES v0.1.1 |
-| 2026-09-20 | `aegis-v0.1.1` | AEGIS v0.1.1 |
-| 2026-09-21 | `atlas-v0.1.1` | ATLAS v0.1.1 |
+| 2026-12-12 | `beam-v0.1.1` | BEAM v0.1.1 |
+| 2026-12-13 | `aegis-v0.1.1` | AEGIS v0.1.1 |
+| 2026-12-14 | `hermes-v0.1.1` | HERMES v0.1.1 |
+| 2026-12-15 | `atlas-v0.1.1` | ATLAS v0.1.1 |
+| 2026-12-16 | `scale-v0.1.1` | SCALE v0.1.1 |
+| 2026-12-17 | `spartan-v0.1.1` | SPARTAN v0.1.1 |
+| 2026-12-18 | `levi-v0.1.1` | LEVI v0.1.1 |
+| 2026-12-19 | `gaia-v0.1.1` | GAIA v0.1.1 |
+| 2026-12-20 | `eden-v0.3.1` | EDEN v0.3.1 |
+| 2026-12-21 | `astra-v0.1.1` | ASTRA v0.1.1 |
+| 2026-12-22 | `beam-v1.0.0` | BEAM v1.0.0 |
+| 2026-12-23 | `hermes-v1.0.0` | HERMES v1.0.0 |
+| 2026-12-24 | `atlas-v1.0.0` | ATLAS v1.0.0 |
+| 2026-12-25 | `aegis-v1.0.0` | AEGIS v1.0.0 |
+| 2026-12-26 | `scale-v1.0.0` | SCALE v1.0.0 |
+| 2026-12-27 | `spartan-v1.0.0` | SPARTAN v1.0.0 |
+| 2026-12-28 | `levi-v1.0.0` | LEVI v1.0.0 |
+| 2026-12-29 | `gaia-v1.0.0` | GAIA v1.0.0 |
+| 2026-12-30 | `astra-v1.0.0` | ASTRA v1.0.0 |
+| 2026-12-31 | `eden-v1.0.0` | EDEN v1.0.0 |
+| 2027-01-01 | `ethos-v1.1.1` | ETHOS v1.1.1 |
 
 A title has no descriptive suffix. A new release takes the day after the last one.
 
@@ -51,9 +62,9 @@ cargo run --quiet --manifest-path scripts/Cargo.toml -- check-isolation
 
 Each project builds the version in its `VERSION` file. The ZIP holds only files that Git tracks, so untracked local files cannot enter a release.
 
-Generated ZIPs live under `_release_assets/built/PROJECT/PROJECT-vVERSION.zip`, with only the current `VERSION` retained for each project. A successful build removes older generated ZIPs for that project. For example, EDEN builds to `_release_assets/built/EDEN/EDEN-v0.3.1.zip`.
+Generated ZIPs live under `_release_assets/built/PROJECT/PROJECT-vVERSION.zip`, with only the current `VERSION` retained for each project. A successful build removes older generated ZIPs for that project. For example, EDEN builds to `_release_assets/built/EDEN/EDEN-v1.0.0.zip`.
 
-Immutable historical EDEN and ETHOS ZIPs live separately under `_release_assets/historical/PROJECT/`. They are ignored by Git and are not required by `all`. The explicit commands `cargo run --quiet --manifest-path scripts/Cargo.toml -- package EDEN --historical 0.1.0` and `... package ETHOS --historical 1.0.0` print the preserved archive path without adding it to `built/`.
+The ZIPs of every version, with their `SHA256SUMS`, live separately under `_release_assets/historical/PROJECT/`. They are ignored by Git and are not required by `all`. The explicit commands `cargo run --quiet --manifest-path scripts/Cargo.toml -- package EDEN --historical 0.1.0` and `... package ETHOS --historical 1.0.0` print the preserved archive path without adding it to `built/`.
 
 For ETHOS v0.1.0, the preserved historical archive payload remains byte-for-byte unchanged. Only its outer release-asset filename is normalized to `ETHOS-v0.1.0.zip`.
 
@@ -73,8 +84,8 @@ For example:
 
 ```bash
 bash scripts/publish_github_releases.sh --execute \
-  BEAM@2026-09-12T12:00:00Z \
-  LEVI@2026-09-13T12:00:00Z
+  BEAM@2026-12-12T12:00:00Z \
+  LEVI@2026-12-13T12:00:00Z
 ```
 
 If a release already exists, the publisher leaves it unchanged.
@@ -92,13 +103,23 @@ The publisher:
 
 When several new releases need an intentional visual chronology, pass a different explicit UTC date with each project specification. If no date is supplied, the current UTC time is used.
 
-`scripts/replace_github_releases.sh` remains only as a compatibility safety guard. It exits without modifying GitHub and directs maintainers to the append-only publisher.
-
 Do not publish a new release until `main` is pushed and the relevant CI is green.
 
-## Historical lines
+## Preserved versions
 
-EDEN v0.1.0 and v0.2.0 are preserved historical artifacts and are published as `EDEN-v0.1.0.zip` and `EDEN-v0.2.0.zip`. ETHOS v0.1.0, v0.1.1, v0.2.0, and v1.0.0 are also preserved historical artifacts. Historical payloads are not rebuilt from the active development directories.
+`_release_assets/historical/PROJECT/` keeps the ZIP of every earlier version, and `SHA256SUMS` beside them has their hashes. Git ignores the folder, so a new clone takes the published ones from GitHub. The ZIP of a published release never changes.
+
+To publish a preserved version, name it after the project:
+
+```bash
+bash scripts/publish_github_releases.sh --execute BEAM=0.1.1@2026-12-12T12:00:00Z
+```
+
+Without a version, the publisher builds the ZIP from the current sources. This publishes everything that GitHub does not have yet, from the last row of the table to the first. GitHub marks the last row as the latest release:
+
+```bash
+bash scripts/publish_github_releases.sh --pending
+```
 
 ## Release checklist
 

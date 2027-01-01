@@ -58,14 +58,14 @@ const L_SUN  = 3.828e26u"W"
 """Solar radius in meters."""
 const R_SUN  = 6.957e8u"m"
 
-"""Solar effective temperature in Kelvin."""
-const T_SUN  = 5778.0u"K"
+"""Nominal solar effective temperature in Kelvin (IAU 2015 B3). It agrees with `L_SUN` and `R_SUN`."""
+const T_SUN  = 5772.0u"K"
 
 """Stefan-Boltzmann constant in SI."""
 const SIGMA  = 5.670374419e-8u"W*m^-2*K^-4"
 
-"""Astronomical Unit in meters."""
-const AU     = 1.496e11u"m"
+"""Astronomical Unit in meters (IAU 2012, exact)."""
+const AU     = 1.495978707e11u"m"
 
 """Earth mass in kilograms."""
 const M_EARTH = 5.972e24u"kg"
@@ -87,5 +87,6 @@ include("ui_render.jl")
 # ──────────────────────────────────────────────────────────
 export Star, SpectralClass, Planet, System, Civilization, Geology
 export generate_star, spectral_class, star_summary, generate_system, planet_summary, system_summary, infer_civilization, civilization_summary, generate_geology, geology_summary, plot_system
+export generate_planet, habitable_zone_boundaries, equilibrium_temperature, is_habitable
 
 end # module astra

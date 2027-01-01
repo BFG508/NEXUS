@@ -1,0 +1,26 @@
+{
+  "policy_id": "nexus.link.scale_beam.example.v1",
+  "description": "The first roll is the pointing error in tenths of a degree. This is a scenario choice, not a scientific relation.",
+  "from": "SCALE",
+  "to": "BEAM",
+  "template": {
+    "frequency_hz": 1000000000.0,
+    "cases": [
+      {
+        "target_deg": 90.0,
+        "realized_angle_deg": 90.0
+      }
+    ]
+  },
+  "values": [
+    {
+      "source": "/rolls/0/total",
+      "scale": 0.1,
+      "offset": 90,
+      "minimum": 80,
+      "maximum": 100,
+      "target": "/cases/0/realized_angle_deg",
+      "units": "points to degrees from the array axis"
+    }
+  ]
+}

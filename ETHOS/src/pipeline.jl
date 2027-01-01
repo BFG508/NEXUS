@@ -58,7 +58,7 @@ end
 function _git_commit(root::AbstractString)
     Sys.which("git") === nothing && return "unavailable"
     try
-        return readchomp(`git -C $root rev-parse HEAD`)
+        return readchomp(pipeline(`git -C $root rev-parse HEAD`; stderr = devnull))
     catch
         return "unavailable"
     end
@@ -67,7 +67,7 @@ end
 function _git_dirty(root::AbstractString)
     Sys.which("git") === nothing && return "unavailable"
     try
-        return isempty(readchomp(`git -C $root status --porcelain --untracked-files=no`)) ? "false" : "true"
+        return isempty(readchomp(pipeline(`git -C $root status --porcelain --untracked-files=no`; stderr = devnull))) ? "false" : "true"
     catch
         return "unavailable"
     end

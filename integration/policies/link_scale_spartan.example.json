@@ -1,0 +1,28 @@
+{
+  "policy_id": "nexus.link.scale_spartan.example.v1",
+  "description": "Every point of the first roll costs the asset one percent of integrity. This is a scenario choice, not a scientific relation.",
+  "from": "SCALE",
+  "to": "SPARTAN",
+  "template": {
+    "assets": [
+      {
+        "type": "SCOUT",
+        "id": "A-001",
+        "integrity": 100,
+        "delta_v": 500
+      }
+    ]
+  },
+  "values": [
+    {
+      "source": "/rolls/0/total",
+      "scale": -1,
+      "offset": 100,
+      "minimum": 0,
+      "maximum": 100,
+      "round": true,
+      "target": "/assets/0/integrity",
+      "units": "points to percent"
+    }
+  ]
+}

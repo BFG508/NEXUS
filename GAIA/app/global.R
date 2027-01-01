@@ -2,17 +2,22 @@
 # This script runs once when the application starts
 
 # Load required core libraries
-library(shiny)
-library(dplyr)
-library(ggplot2)
-library(DT)
-library(plotly)
+suppressPackageStartupMessages({
+  library(shiny)
+  library(dplyr)
+  library(ggplot2)
+  library(DT)
+  library(plotly)
+})
 
-# Source core logic and models from the R/ directory
-source("../R/astrobiology_models.R")
-source("../R/biology_models.R")
-source("../R/chemistry_models.R")
-source("../R/drake_equation.R")
+# The logo of the project, at brand/logo.svg
+addResourcePath("brand", "../brand")
+
+# Source core logic and models from src/
+source("../src/astrobiology_models.R")
+source("../src/biology_models.R")
+source("../src/chemistry_models.R")
+source("../src/drake_equation.R")
 
 # Load the pre-processed telemetry dataset into global memory
 raw_telemetry <- read.csv(
@@ -30,4 +35,4 @@ gaia_dataset <- raw_telemetry %>%
     dict_path = "../data/raw/biosignature_pairs.csv"
   )
 
-print("G.A.I.A. Global Environment and Master Dataset Loaded.")
+message("GAIA dashboard: ", nrow(gaia_dataset), " planets loaded")

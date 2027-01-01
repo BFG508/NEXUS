@@ -1,6 +1,22 @@
 # Changelog
 
-## 0.1.1 - 2026-09-13
+## 1.0.0 - 2026-12-28
+
+### Added
+
+- `solveTransfer` reads a Lambert transfer from a JSON file and writes the result. The README documents both formats.
+- `elementsToState` converts orbital elements to position and velocity.
+- Tests against the examples 2-6 and 7-5 of Vallado and the Hohmann transfer.
+- Tests for `lambertMinEnergy`, `lambertHodograph`, `computeTBI` and `optimizationSimplex`.
+- The README defines what 1.x keeps stable.
+
+### Changed
+
+- Every file, function and variable uses camelCase. `lambertb` is now `lambertBattin`, `lambertmin` is `lambertMinEnergy`, `lambhodograph` is `lambertHodograph`, `kbatt` is `battinK`, `seebatt` is `battinXi`, `findc2c3` is `findC2C3` and `run_demo` is `runDemo`.
+- `lambertUniVar` no longer takes the unused search interval `tbi`, and `costDeltaV` no longer takes the unused semi-major axes.
+- `func/` is now `src/`. The Live Script and the demonstration are in `examples/`.
+
+## 0.1.1 - 2026-12-18
 
 ### Fixed
 

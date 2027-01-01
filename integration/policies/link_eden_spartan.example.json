@@ -1,0 +1,36 @@
+{
+  "policy_id": "nexus.link.eden_spartan.example.v1",
+  "description": "Cooperation is the integrity of the asset, and the population is its delta-v margin. This is a scenario choice, not a scientific relation.",
+  "from": "EDEN",
+  "to": "SPARTAN",
+  "template": {
+    "assets": [
+      {
+        "type": "SCOUT",
+        "id": "A-001",
+        "integrity": 100,
+        "delta_v": 500
+      }
+    ]
+  },
+  "values": [
+    {
+      "source": "/payload/cooperation_rate",
+      "scale": 100,
+      "minimum": 0,
+      "maximum": 100,
+      "round": true,
+      "target": "/assets/0/integrity",
+      "units": "rate from 0 to 1 to percent"
+    },
+    {
+      "source": "/payload/population_size",
+      "scale": 5,
+      "minimum": 0,
+      "maximum": 99999,
+      "round": true,
+      "target": "/assets/0/delta_v",
+      "units": "agents to SPARTAN delta-v units"
+    }
+  ]
+}

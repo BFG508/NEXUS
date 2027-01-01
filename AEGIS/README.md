@@ -1,3 +1,5 @@
+<p><img src="brand/logo.svg" alt="AEGIS logo" width="96"></p>
+
 # AEGIS
 
 **Autonomous Engine for Graded Integrity & Survivability**
@@ -115,26 +117,23 @@ Each component lifetime is sampled directly from its configured distribution. Sy
 
 ```text
 AEGIS/
+├── README.md, CHANGELOG.md, VERSION
+├── Cargo.toml, Cargo.lock
+├── brand/logo.svg
 ├── src/
+│   ├── main.rs                 Command line
+│   ├── lib.rs                  Public API
 │   ├── error.rs                Public error type
 │   ├── models/                 Components, systems, architectures
-│   ├── reliability/            Exponential/Weibull/system models
-│   ├── fault_tree/             Independent-event AND/OR trees
-│   ├── markov/                 CTMC validation and solvers
-│   ├── monte_carlo/            Reproducible mission simulation
-│   ├── metrics/                MTTF/availability helpers
-│   ├── io/                     TOML/JSON configuration and JSON reports
-│   ├── lib.rs                  Public API
-│   └── main.rs                 CLI
-├── config/                     Example configurations
-├── examples/                   Example fault-tree and Markov studies
+│   ├── reliability/            Exponential, Weibull and system models
+│   ├── io/                     TOML and JSON configuration, JSON reports
+│   ├── fault_tree.rs           Independent-event AND/OR trees
+│   ├── markov.rs               CTMC validation and solvers
+│   ├── metrics.rs              MTTF and availability helpers
+│   └── monte_carlo.rs          Reproducible mission simulation
+├── examples/                   Configurations, and studies of fault trees and Markov chains
 ├── tests/                      Black-box and numerical tests
-├── benches/                    Dependency-free performance benchmark
-├── Cargo.toml
-├── Cargo.lock
-├── CHANGELOG.md
-├── VERSION
-└── README.md
+└── benches/                    Performance benchmark
 ```
 
 ## Build and test
@@ -164,30 +163,36 @@ cargo run -- version
 Validate a configuration:
 
 ```bash
-cargo run -- validate config/example.toml
-cargo run -- validate config/example.json
+cargo run -- validate examples/example.toml
+cargo run -- validate examples/example.json
 ```
 
 Run an analytical study:
 
 ```bash
-cargo run -- analyze config/example.toml
-cargo run -- analyze config/example.toml --output results.json
+cargo run -- analyze examples/example.toml
+cargo run -- analyze examples/example.toml --output results.json
 ```
 
 Run Monte Carlo using configuration defaults:
 
 ```bash
-cargo run -- monte-carlo config/example.toml
+cargo run -- monte-carlo examples/example.toml
 ```
 
 Override the number of runs and seed:
 
 ```bash
-cargo run -- monte-carlo config/example.toml --runs 100000 --seed 1234 --output mc.json
+cargo run -- monte-carlo examples/example.toml --runs 100000 --seed 1234 --output mc.json
 ```
 
-The CLI writes JSON to stdout unless `--output` is provided.
+The CLI writes JSON to stdout unless `--output` is provided. `demo` runs a built-in study.
+
+| Exit code | Meaning |
+| --- | --- |
+| 0 | The command succeeded |
+| 1 | The configuration is invalid, the study failed or a file could not be read or written |
+| 2 | The command line is wrong |
 
 ## Configuration
 
@@ -213,29 +218,54 @@ shape = 1.5
 scale_hours = 80000.0
 ```
 
-Supported architecture values are:
+TOML (`.toml`) and JSON (`.json`) take the same keys. Unknown and repeated keys are errors. TOML is a subset: root keys, `[[components]]` tables, one value per line, strings, numbers and comments.
 
-- `series`;
-- `parallel`;
-- `k_out_of_n`, which additionally requires `minimum_operational`.
+| Key | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `name` | text | yes | Name of the system |
+| `mission_hours` | number, 0 or more | yes | Mission time [h] |
+| `architecture` | `series`, `parallel` or `k_out_of_n` | yes | How the components combine |
+| `minimum_operational` | integer | only with `k_out_of_n` | Components that must work, from 1 to the number of components |
+| `monte_carlo_runs` | integer, 1 or more | no, 10000 | Simulated missions |
+| `seed` | integer, 0 to 2^64 - 1 | no, 42 | Seed of the simulation |
+| `components` | list | yes, at least one | Parts of the system |
 
-JSON accepts the same field names. Unknown and repeated keys are errors.
+| Component key | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `id` | text | yes | Unique name |
+| `distribution` | `exponential` or `weibull` | yes | Lifetime model |
+| `failure_rate_per_hour` | number above 0 | with `exponential` | Constant failure rate [1/h] |
+| `shape` | number above 0 | with `weibull` | Shape parameter |
+| `scale_hours` | number above 0 | with `weibull` | Scale parameter [h] |
+| `repair_rate_per_hour` | number above 0 | no | Constant repair rate [1/h]. Only used for the steady-state availability of exponential components |
 
-## Output contract
+## Reports
 
-Analytical output uses schema identifier:
+### `aegis.analysis.v1`
 
-```text
-aegis.analysis.v1
-```
+`aegis analyze` writes this report. Probabilities go from 0 to 1.
 
-Monte Carlo output uses:
+| Field | Meaning |
+| --- | --- |
+| `schema`, `aegis_version` | Identify the report and its producer |
+| `system_name`, `mission_hours`, `architecture` | Copied from the configuration. `architecture` is a label such as `2-out-of-n` |
+| `system_reliability` | Probability that the system works for the whole mission, without repair |
+| `system_steady_state_availability` | Long-term fraction of time that the system works, or `null` if a component has no repair model |
+| `components[]` | `id`, `distribution`, `reliability`, `mttf_hours` [h] and `steady_state_availability` or `null` |
 
-```text
-aegis.monte_carlo.v1
-```
+### `aegis.monte_carlo.v1`
 
-These are standalone AEGIS schemas. A NEXUS adapter may wrap them in a NEXUS contract when a cross-project interface is needed.
+`aegis monte-carlo` writes this report.
+
+| Field | Meaning |
+| --- | --- |
+| `schema`, `aegis_version`, `system_name`, `mission_hours`, `architecture` | As above |
+| `runs`, `seed` | Values used, after the command line options |
+| `survived` | Missions in which the system worked until the end |
+| `survival_probability` | `survived / runs` |
+| `standard_error` | Binomial standard error. It is 0 when every run ends the same way, so use the interval |
+| `ci95_lower`, `ci95_upper` | Wilson 95% interval |
+| `analytic_reliability` | Exact value of the same model, for comparison |
 
 ## Reproducibility
 
@@ -250,32 +280,19 @@ AEGIS keeps simulation randomness local to each invocation. The report records t
 - CTMC state spaces are finite and explicitly supplied by the caller.
 - The uniformization solver is intended for moderate state spaces and engineering studies, not very large sparse generators.
 
-## Roadmap
+## Stability
 
-### v0.2.x
+AEGIS 1.x keeps the configuration keys, both report schemas, the commands, the exit codes and the public Rust API stable. The text of `validate` and `demo` is for people and may change.
 
-- explicit common-cause failure models;
-- richer repair and maintenance policies;
-- FMECA workflow;
-- FDIR detection/isolation/recovery coverage;
-- degradation-state models;
-- parallel Monte Carlo;
-- convergence diagnostics and additional confidence methods.
+- A configuration that is valid in 1.0 stays valid, with the same meaning, in every 1.x release.
+- A 1.x release may add optional configuration keys and report fields. It never removes, renames or changes the unit of one. Readers of a report must ignore fields that they do not know.
+- The same configuration, run count and seed give the same number of survivors in every 1.x release, on every platform with the same mathematical library. A correction of a wrong result is the only exception, and the changelog says so.
+- Any other change needs a new schema name and a new major release.
+- The public items of the `aegis` crate follow the same rule.
 
-### v0.3.x
+CI tests Linux, Windows and macOS with stable Rust, and Linux with Rust 1.80, and the code uses only the standard library.
 
-- uncertainty propagation;
-- global sensitivity analysis;
-- correlated failures;
-- importance sampling for rare events;
-- richer survivability and mission-phase models.
-
-### v1.0.0
-
-- stable public input/output schemas;
-- expanded numerical validation suite;
-- documented compatibility policy;
-- performance baselines for supported analysis sizes.
+Fault trees and Markov chains are available from Rust, not from the command line, as `examples/` shows. Common-cause failures, maintenance policies, FMECA and importance sampling are not part of 1.0.
 
 ## Limitations
 

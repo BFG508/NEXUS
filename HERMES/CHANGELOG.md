@@ -2,7 +2,24 @@
 
 All notable changes to HERMES are documented in this file.
 
-## [0.1.1] - 2026-09-19
+## [1.0.0] - 2026-12-23
+
+### Added
+
+- The README defines the scenario format, the run manifest, the exit codes and what 1.x keeps compatible.
+- Tests for the command line, the manifest, the artifacts and the telemetry.
+
+### Changed
+
+- The code is in `src/`, in four packages instead of nine, and the scenarios in `examples/`.
+- A wrong command line exits with 2. An invalid scenario or a failed run still exits with 1.
+
+### Fixed
+
+- YAML that the subset does not support, such as block text, anchors or an open quote, is an error. It was read as plain text.
+- Asking for the help of a command is not a failure.
+
+## [0.1.1] - 2026-12-14
 
 ### Fixed
 

@@ -1,0 +1,28 @@
+{
+  "policy_id": "nexus.link.gaia_spartan.example.v1",
+  "description": "The similarity with the Earth is the integrity of the asset. This is a scenario choice, not a scientific relation.",
+  "from": "GAIA",
+  "to": "SPARTAN",
+  "template": {
+    "assets": [
+      {
+        "type": "SCOUT",
+        "id": "A-001",
+        "integrity": 100,
+        "delta_v": 500
+      }
+    ]
+  },
+  "values": [
+    {
+      "source": "/payload/targets/*/esi_proxy",
+      "reduce": "maximum",
+      "scale": 100,
+      "minimum": 0,
+      "maximum": 100,
+      "round": true,
+      "target": "/assets/0/integrity",
+      "units": "similarity from 0 to 1 to percent"
+    }
+  ]
+}

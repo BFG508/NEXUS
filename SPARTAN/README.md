@@ -1,10 +1,11 @@
-# SPARTAN 🛰️
+<p><img src="brand/logo.svg" alt="SPARTAN logo" width="96"></p>
 
+# SPARTAN
 **S**ystem for **P**arsing, **A**nalysis, and **R**outing of **T**actical **A**erospace **N**odes
 
-SPARTAN is a COBOL/Python prototype that emulates a legacy aerospace tactical command terminal. It combines fixed-width telemetry generation, an indexed operational database, an interactive COBOL text interface, explicit import/snapshot tooling, and a small internal physics routine.
+SPARTAN is a COBOL prototype that emulates a legacy aerospace tactical command terminal. It combines fixed-width telemetry generation, an indexed operational database, an interactive COBOL text interface, explicit import/snapshot tooling, and a small internal physics routine.
 
-The project is intended to demonstrate legacy-style persistence, fixed-format interoperability, COBOL/Python integration, and NEXUS tactical-state experiments. Its tactical and physics behavior is deliberately simplified and must not be interpreted as operational mission software or validated aerospace performance analysis.
+The project is intended to demonstrate legacy-style persistence, fixed-format interoperability, COBOL subprograms, and NEXUS tactical-state experiments. Its tactical and physics behavior is deliberately simplified and must not be interpreted as operational mission software or validated aerospace performance analysis.
 
 ## Core capabilities
 
@@ -24,6 +25,14 @@ The core demonstrates COBOL subprogram/data-passing patterns using `CALL`, `LINK
 
 The calculation is a project demonstration, not a high-fidelity spacecraft dynamics model.
 
+### Directives without the terminal
+
+`spartan_action_tool` applies one refuel or damage directive to one asset, with the same physics as the terminal, and prints the new record:
+
+```bash
+bin/spartan_action_tool SPT-1234 D 15
+```
+
 ### Fixed-width import and snapshot tools
 
 SPARTAN separates bootstrap, live state, integration queue, and read-only interchange:
@@ -41,9 +50,9 @@ spartan_snapshot.txt   refreshed read-only interchange snapshot
 
 `spartan_audit_tool.cbl` reads the indexed state sequentially and produces a human-readable audit representation.
 
-### Python bootstrap generation
+### Bootstrap records
 
-`spartanGen.py` creates deterministic-format mock tactical telemetry records for initial database population/testing.
+`src/main.rs` is a small Rust program without dependencies. `generate` writes mock records for a new database, always the same ones for a seed. `build` compiles the five COBOL programs.
 
 ## Persistent-state contract
 
@@ -58,16 +67,16 @@ spartan_import.txt
 Apply queued changes explicitly:
 
 ```bash
-./spartan_import_tool
+bin/spartan_import_tool
 ```
 
 Before a read-only sibling analysis, refresh:
 
 ```bash
-./spartan_snapshot_tool
+bin/spartan_snapshot_tool
 ```
 
-The import tool checks the whole queue first. If a record is wrong or a write fails, it exits with 1 and keeps the queue. The snapshot and audit tools also exit with 1 when the database is missing or a file operation fails.
+The import tool checks the whole queue first. If a record is wrong or a write fails, it exits with 1 and keeps the queue. If an asset appears twice, the last record wins, and running the same queue again gives the same state. The other tools also exit with 1 when the database is missing or a file operation fails.
 
 This makes the state transition explicit and avoids ambiguity between bootstrap data and live indexed state.
 
@@ -87,41 +96,37 @@ For a reproducible study, record:
 - ordered import queue applied;
 - resulting snapshot;
 - compiler/runtime version;
-- Python version for generators/adapters;
+- seed of the generated records;
 - Git commit/tag.
 
-## GnuCOBOL and Python requirements
+## Requirements
 
-SPARTAN uses:
-
-- GnuCOBOL for the core/indexed database/tools;
-- Python 3 for bootstrap generation;
-- `pytest` for Python regression tests.
-
-Compile the COBOL programs with:
+- GnuCOBOL 3.1 or newer.
+- Rust 1.74 or newer for the generator, the build command and the tests. They use no other crate.
 
 ```bash
 cd SPARTAN
-cobc -x -free -o spartan_core spartan_core.cbl
-cobc -x -free -o spartan_import_tool spartan_import_tool.cbl
-cobc -x -free -o spartan_snapshot_tool spartan_snapshot_tool.cbl
-cobc -x -free -o spartan_audit_tool spartan_audit_tool.cbl
+cargo run -- build
 ```
+
+This compiles the five programs into `bin/`, and a warning stops the build. Without Rust, run `cobc -x -free -o spartan_core spartan_core.cbl` inside `src/`, and the same for the other four programs.
 
 ## Repository structure
 
 ```text
 SPARTAN/
-├── tests/
-│   └── test_spartan.py            Tests of the generator and the compiled COBOL tools
-├── spartanGen.py                  Bootstrap telemetry generator
-├── spartan_core.cbl               Indexed DB + interactive terminal + physics demo
-├── spartan_import_tool.cbl        Apply queued fixed-width updates
-├── spartan_snapshot_tool.cbl      Export authoritative state snapshot
-├── spartan_audit_tool.cbl         Human-readable indexed-state audit
-├── CHANGELOG.md
-├── VERSION
-└── README.md
+├── README.md, CHANGELOG.md, VERSION
+├── Cargo.toml, Cargo.lock
+├── brand/logo.svg
+├── src/
+│   ├── main.rs                    Build command and generator of bootstrap records
+│   ├── spartan_core.cbl           Indexed database and interactive terminal
+│   ├── spartan_physics.cbl        Rules of the directives, shared by two programs
+│   ├── spartan_action_tool.cbl    One directive from the command line
+│   ├── spartan_import_tool.cbl    Apply queued fixed-width updates
+│   ├── spartan_snapshot_tool.cbl  Export the authoritative state
+│   └── spartan_audit_tool.cbl     Report of the indexed state for people
+└── tests/spartan.rs               Tests of the generator and the compiled programs
 ```
 
 Runtime files such as `spartan_init.txt`, `spartan_import.txt`, `spartan_snapshot.txt`, and `spartan_tactical.dat` are generated/local state and are ignored by Git.
@@ -131,40 +136,52 @@ Runtime files such as `spartan_init.txt`, `spartan_import.txt`, `spartan_snapsho
 Generate bootstrap telemetry:
 
 ```bash
-python spartanGen.py
+cargo run -- generate --records 200 --seed 42
 ```
 
-Compile the COBOL tools as shown above, then launch the core:
+Every program reads and writes its files in the current directory. Launch the core:
 
 ```bash
-./spartan_core
+bin/spartan_core
 ```
+
+`bin/spartan_core --init` only creates the database from `spartan_init.txt` and ends. It needs no terminal, and fails if the database exists.
 
 Apply queued NEXUS records and refresh a consumer snapshot:
 
 ```bash
-./spartan_import_tool
-./spartan_snapshot_tool
+bin/spartan_import_tool
+bin/spartan_snapshot_tool
 ```
 
 Run a human-readable audit:
 
 ```bash
-./spartan_audit_tool
+bin/spartan_audit_tool
 ```
 
 ## Tests and CI
 
-Run Python tests with:
-
 ```bash
 cd SPARTAN
-python -m pytest -q
+cargo test
 ```
 
-`.github/workflows/spartan.yml` runs the Python tests and installs GnuCOBOL on Ubuntu to compile all four COBOL programs.
+The tests compile the COBOL programs and run them, the interactive terminal included. They need GnuCOBOL and the `script` command, from util-linux or macOS. `.github/workflows/spartan.yml` runs them on Ubuntu and macOS with the format and lint checks.
 
 A successful compile/test validates the checked software paths; it does not establish operational correctness of the tactical/physics model.
+
+## Stability
+
+SPARTAN 1.x keeps these stable:
+
+| Interface | Definition |
+| --- | --- |
+| Record of `spartan_init.txt`, `spartan_import.txt` and `spartan_snapshot.txt` | 28 characters: type (10), identifier (10), integrity 000-100 (3) and delta-v 00000-99999 (5). Text is padded with spaces and numbers with zeros |
+| Directives | `R` adds the value to the integrity and 50 times the value to delta-v. `D` subtracts the value and 25 times the value. Both results stay inside their range |
+| Programs | The names, arguments and files of the five COBOL programs, and the arguments of `build` and `generate`. Exit codes are 0 for success, 1 for a failure and 2 for wrong arguments |
+
+The delta-v field has no physical unit: it is a margin of the demonstration. The format of `spartan_tactical.dat` depends on the GnuCOBOL installation, so move data between machines with a snapshot. The audit report and the terminal screens are for people and may change. The records that a seed generates may change between versions. CI tests Ubuntu with its GnuCOBOL package and macOS with the one of Homebrew. On Windows, use WSL. CI tests it there with Ubuntu 24.04. Only one program may use the database at a time.
 
 ## Important modeling assumptions
 

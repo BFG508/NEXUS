@@ -1,5 +1,6 @@
-# EDEN 🌱
+<p><img src="brand/logo.svg" alt="EDEN logo" width="96"></p>
 
+# EDEN
 **E**volutionary **D**ynamics of **E**thical **N**etworks
 
 EDEN is a Julia research simulator for agent-based evolutionary-game experiments involving cooperation, reciprocity, bounded opponent memory, cultural imitation, biological turnover, continuous ethical-genome traits, and controlled invasion studies. It combines an explicit Prisoner's Dilemma interaction model with well-mixed or spatial populations and a reduced replicator-dynamics reference model.
@@ -10,7 +11,9 @@ The project is intended for computational experiments and methodological validat
 
 ### Agent strategies and continuous traits
 
-Agents carry a doctrine tag — `Egoist`, `Altruist`, `Utilitarian`, or `StrictReciprocal` — together with a continuous `EthicalGenome` containing base cooperation, reciprocity, other-regard, and forgiveness parameters. Doctrine-specific projection keeps genomes inside the intended experimental regions.
+Agents carry a doctrine tag (`Egoist`, `Altruist`, `Utilitarian` or `StrictReciprocal`) together with a continuous `EthicalGenome` containing base cooperation, reciprocity, other-regard, and forgiveness parameters. Doctrine-specific projection keeps genomes inside the intended experimental regions.
+
+The genome has four traits from 0 to 1: `base_cooperation`, `reciprocity`, `other_regard` and `forgiveness`. The doctrine limits the region where the genome can be, but it does not replace the traits.
 
 ### True bounded LRU opponent memory
 
@@ -24,6 +27,8 @@ The model supports:
 - biological mortality/reproduction driven by energy thresholds and carrying capacity;
 - inheritance plus continuous-trait and doctrine mutation; and
 - hybrid runs combining cultural and biological mechanisms.
+
+`payoff_to_energy` turns the payoff of a game into energy and `metabolic_cost` takes energy away. Energy is a resource of the model. It is not utility, welfare or biological fitness.
 
 ### Well-mixed and spatial populations
 
@@ -69,6 +74,8 @@ EDEN includes a reduced replicator model and two comparison levels:
 - `validate_binary_abm_against_replicator` for a controlled two-doctrine directional comparison; and
 - `validate_abm_replicator_convergence` for a grid over population size and selection intensity.
 
+The replicator equation uses only the payoff matrix. Memory, finite populations, continuous traits, demography, mutation and space are not in it.
+
 The convergence study is designed to test whether ABM trends approach the reduced mean-field reference in regimes where the assumptions become more comparable. It does not assert exact equivalence between the full ABM and replicator dynamics.
 
 ## NEXUS integration
@@ -83,7 +90,7 @@ The repository-level adapter can translate that contract into a generic EDEN TOM
 julia --project=EDEN EDEN/scripts/run_configured.jl eden_config.toml eden_metrics.csv
 ```
 
-`[genome_centers.<doctrine>]` sets the initial genome of a doctrine. Unknown keys and genomes outside the region of their doctrine are errors.
+See [Configuration file](#configuration-file) for its keys.
 
 EDEN metrics can then be normalized by the integration layer as `nexus.society_state.v1`.
 
@@ -100,11 +107,14 @@ Stochastic entry points expose explicit seeds. Ensemble runs record a seed colum
 
 A `Manifest.toml` may be frozen for a specific campaign with `scripts/freeze_environment.jl` when bit-for-bit environment reconstruction is required.
 
+To report a study, give also the number of realizations, the confidence method and its level, the rules that stop a run, and which resident and invader pairs were tested.
+
 ## Julia requirements
 
 - Julia **1.10 or newer**.
 - Agents.jl 7.x.
-- DataFrames, CSV, CairoMakie, and GLMakie according to `Project.toml` compatibility bounds.
+- DataFrames and CSV according to `Project.toml` compatibility bounds.
+- CairoMakie and GLMakie only for the two scripts that draw. They use their own environment, `scripts/graphics/`, and install it on the first run.
 
 Instantiate the project with:
 
@@ -116,18 +126,15 @@ julia --project=EDEN -e 'using Pkg; Pkg.instantiate()'
 
 ```text
 EDEN/
-├── src/                         Model, evolution, UQ, experiments and validation
-├── test/                        Julia package tests
-├── scripts/                     Simulation, ensemble, invasion and validation entry points
-├── notebooks/                   Mathematical exploration
-├── docs/
-│   ├── MODEL.md                 Formal model description
-│   └── VALIDATION.md            Validation and inference protocol
-├── results/                     Generated results; ignored except placeholder
+├── README.md, CHANGELOG.md, VERSION
 ├── Project.toml
-├── VERSION
-├── CHANGELOG.md
-└── README.md
+├── brand/logo.svg
+├── src/                         Model, evolution, uncertainty, experiments and validation
+├── scripts/                     Simulation, ensemble, invasion and validation entry points
+│   └── graphics/                Environment of the scripts that draw
+├── examples/game_theory_math.jl Replicator dynamics and its comparison with the agents
+├── results/                     Output of the scripts, ignored by Git
+└── test/                        Tests
 ```
 
 The MIT license is provided at the NEXUS repository root and is copied into standalone release archives.
@@ -168,6 +175,58 @@ params = SimulationParameters(
 metrics, model = run_simulation(params; generations = 500)
 ```
 
+Draw the results of a run, or explore a spatial run in a window:
+
+```bash
+julia EDEN/scripts/plot_results.jl EDEN/results/simulation_seed_42.csv
+julia EDEN/scripts/run_interactive.jl
+```
+
+### Configuration file
+
+`scripts/run_configured.jl CONFIG.toml [OUTPUT.csv]` runs one simulation from a TOML file:
+
+```toml
+[simulation]
+generations = 200
+population_size = 300
+evolution_mode = "hybrid"
+spatial = true
+grid_size = [30, 30]
+seed = 7
+
+[initial_doctrine_fractions]
+Egoist = 0.4
+Altruist = 0.2
+Utilitarian = 0.2
+StrictReciprocal = 0.2
+
+[game]
+temptation = 5.0
+reward = 3.0
+punishment = 1.0
+sucker = 0.0
+```
+
+- `[simulation]` takes `generations` (500 by default) and every field of `SimulationParameters`, with its name and default. `update_mode` is `"asynchronous"` or `"synchronous"`. `evolution_mode` is `"cultural"`, `"biological"` or `"hybrid"`.
+- `[initial_doctrine_fractions]` is required and needs the four doctrines. The fractions are normalized.
+- `[genome_centers.<doctrine>]` sets the initial genome of a doctrine, with its four traits.
+- `[game]` sets the payoffs of the Prisoner's Dilemma.
+- `[provenance]` is free text that EDEN does not read.
+
+An unknown key, a value of the wrong type and a genome outside the region of its doctrine are errors. An integer key does not accept `1.5`.
+
+## Stability
+
+EDEN 1.x keeps these stable:
+
+- the names that the module exports, and the fields and defaults of `SimulationParameters`;
+- the configuration file;
+- the names and meaning of the metric columns. A later version may add columns;
+- the results of a seed, with the same Julia minor version and the same dependency versions. A correction of a wrong result is the only exception, and the changelog says so.
+
+`run_interactive.jl`, the look of the figures and the demo notebook may change. CI tests Linux, Windows and macOS with the latest Julia 1.x, and Linux with Julia 1.10.
+
 ## Tests and CI
 
 Run the Julia suite with:
@@ -178,13 +237,7 @@ julia --project=EDEN -e 'using Pkg; Pkg.instantiate(); Pkg.test()'
 
 The suite covers strategy behavior, bounded LRU memory, cultural/biological evolution, simulation metrics, ensemble UQ, invasion summaries, matrix-completeness ESS logic, and theory-validation helpers. The NEXUS `eden.yml` workflow executes this suite on GitHub Actions.
 
-On a headless machine, disable automatic package precompilation and run the tests without generating compiled module caches:
-
-```bash
-JULIA_PKG_PRECOMPILE_AUTO=0 julia --project=EDEN -e 'using Pkg; Pkg.instantiate(); Pkg.test(; julia_args=["--compiled-modules=no"])'
-```
-
-This avoids initializing the unused GLMakie backend during project-wide precompilation. The simulation and tests do not require OpenGL; `scripts/plot_results.jl` uses CairoMakie for file output, while `scripts/run_interactive.jl` requires a graphical display. These settings are also used by headless CI.
+The model and its tests need no display. `scripts/plot_results.jl` writes a file without one, and `scripts/run_interactive.jl` opens a window.
 
 ## Important modelling assumptions
 
@@ -198,5 +251,3 @@ This avoids initializing the unused GLMakie backend during project-wide precompi
 - Replicator comparisons are meaningful only under controlled simplifications where mean-field assumptions are approximately relevant.
 - Single-seed trajectories are demonstrations, not population-level statistical evidence.
 - ETHOS-derived NEXUS initialization requires an explicit scenario policy and is not empirical identification of ethical traits from language.
-
-See `docs/MODEL.md` and `docs/VALIDATION.md` for additional detail.

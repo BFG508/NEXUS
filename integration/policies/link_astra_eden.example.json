@@ -1,0 +1,32 @@
+{
+  "policy_id": "nexus.link.astra_eden.example.v1",
+  "description": "Every planet adds 20 agents to the society. This is a scenario choice, not a scientific relation.",
+  "from": "ASTRA",
+  "to": "EDEN",
+  "template": {
+    "simulation": {
+      "population_size": 120,
+      "generations": 40,
+      "seed": 42
+    },
+    "initial_doctrine_fractions": {
+      "Egoist": 0.25,
+      "Altruist": 0.25,
+      "Utilitarian": 0.25,
+      "StrictReciprocal": 0.25
+    }
+  },
+  "values": [
+    {
+      "source": "/payload/planets/*",
+      "reduce": "count",
+      "scale": 20,
+      "offset": 40,
+      "minimum": 40,
+      "maximum": 200,
+      "round": true,
+      "target": "/simulation/population_size",
+      "units": "planets to agents"
+    }
+  ]
+}

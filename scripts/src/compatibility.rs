@@ -130,7 +130,7 @@ pub fn check(root: &Path, hermes: &Path, atlas: &Path) -> Result<Vec<&'static st
         work: &scratch.0,
     };
 
-    let run = session.execute("success", &root.join("HERMES/scenarios/minimal.yaml"), 0)?;
+    let run = session.execute("success", &root.join("HERMES/examples/minimal.yaml"), 0)?;
     session.inspect(&run)?;
     session.run(&atlas, &["artifacts", "--verify", text(&run)?], 0)?;
 

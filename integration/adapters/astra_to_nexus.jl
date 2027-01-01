@@ -1,5 +1,10 @@
 #!/usr/bin/env julia
 # Generate one ASTRA system and export nexus.stellar_system.v1.
+#
+#   astra_to_nexus.jl [SEED | REQUEST.json] [OUTPUT.json]
+#
+# A request is {"seed": 42, "mass_solar": 1.0, "num_planets": 4}. The mass, in solar
+# masses, and the number of planets are optional, and ASTRA draws what is absent.
 
 using Pkg
 const NEXUS_ROOT = normpath(joinpath(@__DIR__, "..", ".."))
@@ -47,12 +52,19 @@ function contract_for_system(system::System, seed::Int)
     )
 end
 
-seed = length(ARGS) >= 1 ? parse(Int, ARGS[1]) : 42
+const REQUEST_FIELDS = ("seed", "mass_solar", "num_planets")
+
+argument = length(ARGS) >= 1 ? ARGS[1] : "42"
+request = endswith(argument, ".json") ? JSON.parsefile(argument) : Dict{String,Any}("seed" => parse(Int, argument))
+unknown = setdiff(keys(request), REQUEST_FIELDS)
+isempty(unknown) || error("unknown request fields: $(join(sort!(collect(unknown)), ", "))")
+haskey(request, "seed") || error("the request has no seed")
 output = length(ARGS) >= 2 ? abspath(ARGS[2]) : joinpath(NEXUS_ROOT, "integration", "generated", "stellar_system.json")
-rng = Xoshiro(seed)
-system = generate_system(generate_star(; rng); rng)
+rng = Xoshiro(request["seed"])
+star = generate_star(; mass_solar = get(request, "mass_solar", nothing), rng)
+system = generate_system(star; num_planets = get(request, "num_planets", nothing), rng)
 mkpath(dirname(output))
 open(output, "w") do io
-    JSON.print(io, contract_for_system(system, seed), 4)
+    JSON.print(io, contract_for_system(system, request["seed"]), 4)
 end
 println(output)

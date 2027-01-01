@@ -84,9 +84,84 @@ fn scale_event_targets_are_explicit_and_bounded() {
         .contains("A-404"));
 }
 
+/// What `scale roll --seed 7 integrity_delta=0-4d6 delta_v_delta=0-2d10` writes.
+fn rolls() -> Value {
+    json!({
+        "schema": "scale.rolls.v1", "scale_version": "1.0.0", "seed": "7", "fusion": false,
+        "rolls": [
+            {"name": "integrity_delta", "expression": "0-4d6", "total": -17},
+            {"name": "delta_v_delta", "expression": "0-2d10", "total": -6},
+        ],
+    })
+}
+
+#[test]
+fn rolls_become_an_event_through_a_policy() {
+    let policy = policy("scale_event.example.json");
+    let event = scale_rolls_to_event(&rolls(), &policy, None).unwrap();
+    validate(&event).unwrap();
+    assert_eq!(event["producer"]["version"], "1.0.0");
+    assert_eq!(
+        event["payload"]["event_id"],
+        "nexus.scale_event.example.v1.seed-7"
+    );
+    assert!((event["payload"]["severity"].as_f64().unwrap() - 0.68).abs() < 1e-12);
+    let updated = apply_scale_event(&fixture("tactical_state.json"), &event).unwrap();
+    assert_eq!(updated["payload"]["assets"][0]["integrity"], 73);
+    assert_eq!(updated["payload"]["assets"][0]["delta_v"], 494);
+
+    let mut unseeded = rolls();
+    unseeded["seed"] = Value::Null;
+    assert!(scale_rolls_to_event(&unseeded, &policy, None).is_err());
+    let named = scale_rolls_to_event(&unseeded, &policy, Some("night-1")).unwrap();
+    assert_eq!(named["payload"]["event_id"], "night-1");
+}
+
+#[test]
+fn rolls_and_policy_must_match() {
+    let good = policy("scale_event.example.json");
+    let mut missing = rolls();
+    missing["rolls"].as_array_mut().unwrap().pop();
+    let error = scale_rolls_to_event(&missing, &good, None).unwrap_err();
+    assert!(error.contains("delta_v_delta"), "{error}");
+    let mut unknown = good.clone();
+    unknown["modifier_rolls"] = json!({"morale": "integrity_delta"});
+    assert!(scale_rolls_to_event(&rolls(), &unknown, None).is_err());
+    let mut later = rolls();
+    later["schema"] = "scale.rolls.v2".into();
+    assert!(scale_rolls_to_event(&later, &good, None).is_err());
+}
+
+#[test]
+fn import_queue_and_snapshot_are_inverse() {
+    let tactical = fixture("tactical_state.json");
+    let queue = tactical_to_spartan_import(&tactical).unwrap();
+    assert!(queue.lines().all(|line| line.len() == 28));
+    let back = spartan_snapshot(&queue, None).unwrap();
+    for (left, right) in [0, 1].map(|i| {
+        (
+            &back["payload"]["assets"][i],
+            &tactical["payload"]["assets"][i],
+        )
+    }) {
+        for field in ["type", "id", "integrity", "delta_v"] {
+            assert_eq!(left[field], right[field]);
+        }
+    }
+    for (field, value) in [
+        ("id", json!("A-0010000000")),
+        ("type", json!("SEÑAL")),
+        ("delta_v", json!(100000)),
+    ] {
+        let mut wrong = tactical.clone();
+        wrong["payload"]["assets"][0][field] = value;
+        assert!(tactical_to_spartan_import(&wrong).is_err(), "{field}");
+    }
+}
+
 #[test]
 fn beam_computes_the_gains() {
-    let state = beam_from_tactical(&fixture("tactical_state.json"), 1.0e9, "python3").unwrap();
+    let state = beam_from_tactical(&fixture("tactical_state.json"), 1.0e9, PYTHON).unwrap();
     validate(&state).unwrap();
     assert_eq!(state["producer"]["version"], version("BEAM"));
     let gain = |index: usize| {
@@ -103,8 +178,8 @@ fn beam_computes_the_gains() {
 
 #[test]
 fn beam_errors_reach_the_caller() {
-    let error = beam_from_tactical(&fixture("tactical_state.json"), -1.0, "python3").unwrap_err();
-    assert!(error.contains("frequency_hz"), "{error}");
+    let error = beam_from_tactical(&fixture("tactical_state.json"), -1.0, PYTHON).unwrap_err();
+    assert!(error.contains("the frequency"), "{error}");
 }
 
 // D21: a snapshot without pointing used to give every link a gain of one.
@@ -117,12 +192,12 @@ fn snapshot_needs_a_pointing_policy_for_beam() {
         json!([{"type": "RELAY", "id": "A-002", "integrity": 90, "delta_v": 500}])
     );
     assert_eq!(plain["producer"]["version"], version("SPARTAN"));
-    assert!(beam_from_tactical(&plain, 1.0e9, "python3")
+    assert!(beam_from_tactical(&plain, 1.0e9, PYTHON)
         .unwrap_err()
         .contains("beam_target_deg"));
 
     let pointed = spartan_snapshot(&text, Some(&policy("spartan_pointing.example.json"))).unwrap();
-    let state = beam_from_tactical(&pointed, 1.0e9, "python3").unwrap();
+    let state = beam_from_tactical(&pointed, 1.0e9, PYTHON).unwrap();
     assert!(
         state["payload"]["links"][0]["normalized_array_gain"]
             .as_f64()
@@ -145,7 +220,8 @@ fn damaged_snapshot_records_are_errors() {
 #[test]
 fn levi_request_separates_requirement_and_observation() {
     let stellar = fixture("stellar_system.json");
-    let request = build_levi_request(&stellar, &communication(0.5, "DEGRADED"), 0, 1, 0.8).unwrap();
+    let request =
+        build_levi_request(&stellar, Some(&communication(0.5, "DEGRADED")), 0, 1, 0.8).unwrap();
     validate(&request).unwrap();
     assert_eq!(request["payload"]["origin"]["id"], "fixture-b");
     assert_eq!(request["payload"]["target"]["id"], "fixture-c");
@@ -156,15 +232,20 @@ fn levi_request_separates_requirement_and_observation() {
 
     let mut silent = communication(1.0, "NOMINAL");
     silent["payload"]["links"] = json!([]);
-    assert!(build_levi_request(&stellar, &silent, 0, 1, 0.8).is_err());
-    assert!(build_levi_request(&stellar, &communication(1.0, "NOMINAL"), 0, 7, 0.8).is_err());
+    assert!(build_levi_request(&stellar, Some(&silent), 0, 1, 0.8).is_err());
+    assert!(build_levi_request(&stellar, Some(&communication(1.0, "NOMINAL")), 0, 7, 0.8).is_err());
 }
 
 #[test]
 fn aegis_case_follows_the_policy() {
     let tactical = fixture("tactical_state.json");
     let policy = policy("aegis_from_nexus.example.json");
-    let case = build_aegis_case(&tactical, &communication(0.5, "DEGRADED"), &policy).unwrap();
+    let case = build_aegis_case(
+        Some(&tactical),
+        Some(&communication(0.5, "DEGRADED")),
+        &policy,
+    )
+    .unwrap();
     assert!(case.contains("name = \"aegis-nexus-demo-v1\""));
     let rates: Vec<f64> = case
         .lines()
@@ -177,7 +258,7 @@ fn aegis_case_follows_the_policy() {
 
     let mut partial = communication(1.0, "NOMINAL");
     partial["payload"]["links"].as_array_mut().unwrap().pop();
-    assert!(build_aegis_case(&tactical, &partial, &policy)
+    assert!(build_aegis_case(Some(&tactical), Some(&partial), &policy)
         .unwrap_err()
         .contains("A-002"));
 }
@@ -293,4 +374,69 @@ fn ethos_language_and_version_come_from_the_results() {
     assert_eq!(concept["label"], "Duty, moral");
     assert_eq!(concept["valence_reference"], Value::Null);
     assert!(ethos_export_profile(&results, "old", "other").is_err());
+}
+
+#[test]
+fn levi_geometry_is_explicit_and_needs_a_working_link() {
+    let geometry = policy("levi_geometry.example.json");
+    let request = |gain| {
+        build_levi_request(
+            &fixture("stellar_system.json"),
+            Some(&communication(gain, "NOMINAL")),
+            0,
+            1,
+            0.8,
+        )
+        .unwrap()
+    };
+    let transfer = levi_transfer_request(&request(0.9), &geometry).unwrap();
+    assert_eq!(transfer["schema"], "levi.transfer_request.v1");
+    assert_eq!(transfer["departure"]["semimajor_axis_km"], 149_597_870.7);
+    assert_eq!(transfer["arrival"]["true_anomaly_deg"], 150.0);
+    assert_eq!(transfer["time_of_flight_s"], 260.0 * 86_400.0);
+    // One year for a planet at 1 au around one solar mass checks the units.
+    let mu = transfer["mu_km3_s2"].as_f64().unwrap();
+    let year = std::f64::consts::TAU * (149_597_870.7f64.powi(3) / mu).sqrt() / 86_400.0;
+    assert!((year - 365.2569).abs() < 1e-3, "{year}");
+
+    assert!(levi_transfer_request(&request(0.5), &geometry)
+        .unwrap_err()
+        .contains("0.5"));
+    let mut incomplete = geometry.clone();
+    incomplete["arrival"] = json!({"true_anomaly_deg": 150.0});
+    let error = levi_transfer_request(&request(0.9), &incomplete).unwrap_err();
+    assert!(error.contains("policy arrival"), "{error}");
+}
+
+#[test]
+fn aegis_case_needs_only_one_of_its_inputs() {
+    let policy = policy("aegis_from_nexus.example.json");
+    let tactical = fixture("tactical_state.json");
+    let alone = build_aegis_case(Some(&tactical), None, &policy).unwrap();
+    let nominal = communication(1.0, "NOMINAL");
+    let both = build_aegis_case(Some(&tactical), Some(&nominal), &policy).unwrap();
+    assert_eq!(alone, both);
+
+    // 0.000025 per hour for an unknown type, times 1.5 for a degraded link.
+    let degraded = communication(0.5, "DEGRADED");
+    let links = build_aegis_case(None, Some(&degraded), &policy).unwrap();
+    assert_eq!(
+        links.matches("failure_rate_per_hour = 3.75").count(),
+        2,
+        "{links}"
+    );
+    assert!(links.contains("id = \"A-001\"") && links.contains("id = \"A-002\""));
+
+    assert!(build_aegis_case(None, None, &policy).is_err());
+}
+
+#[test]
+fn levi_request_without_a_link_has_no_requirement() {
+    let request = build_levi_request(&fixture("stellar_system.json"), None, 0, 1, 0.8).unwrap();
+    validate(&request).unwrap();
+    assert_eq!(
+        request["payload"]["constraints"],
+        json!({"mu_star_mass_solar": 1.0})
+    );
+    levi_transfer_request(&request, &policy("levi_geometry.example.json")).unwrap();
 }

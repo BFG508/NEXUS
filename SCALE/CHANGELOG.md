@@ -1,6 +1,23 @@
 # Changelog
 
-## 0.1.1 - 2026-09-16
+## 1.0.0 - 2026-12-26
+
+### Added
+
+- `roll` evaluates expressions without the interactive session and writes a `scale.rolls.v1` JSON document.
+- Seeds, with `--seed` and with `seed N` in the session. The dice are then equal on every JVM.
+- The README defines what 1.x keeps stable.
+
+### Changed
+
+- The sources are in `src/` and the tests in `tests/`.
+- SCALE runs on Java 11 or newer.
+
+### Fixed
+
+- Entity, environment and macro files are always read as UTF-8, whatever the system uses.
+
+## 0.1.1 - 2026-12-16
 
 ### Fixed
 

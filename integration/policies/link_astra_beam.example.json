@@ -1,0 +1,27 @@
+{
+  "policy_id": "nexus.link.astra_beam.example.v1",
+  "description": "The antenna points farther from the array axis for a wider system. This is a scenario choice, not a scientific relation.",
+  "from": "ASTRA",
+  "to": "BEAM",
+  "template": {
+    "frequency_hz": 1000000000.0,
+    "cases": [
+      {
+        "target_deg": 90.0,
+        "realized_angle_deg": 90.0
+      }
+    ]
+  },
+  "values": [
+    {
+      "source": "/payload/planets/*/semimajor_axis_au",
+      "reduce": "maximum",
+      "scale": 10,
+      "offset": 30,
+      "minimum": 30,
+      "maximum": 90,
+      "target": "/cases/0/target_deg",
+      "units": "AU to degrees from the array axis"
+    }
+  ]
+}

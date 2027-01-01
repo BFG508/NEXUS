@@ -91,9 +91,6 @@
         "constraints": {
           "type": "object",
           "required": [
-            "minimum_communication_gain",
-            "observed_communication_gain",
-            "communication_requirement_met",
             "mu_star_mass_solar"
           ],
           "properties": {
@@ -110,7 +107,8 @@
               "description": "Lowest gain among the links of the communication state."
             },
             "communication_requirement_met": {
-              "type": "boolean"
+              "type": "boolean",
+              "description": "The three communication fields travel together, or none does."
             },
             "mu_star_mass_solar": {
               "type": "number",

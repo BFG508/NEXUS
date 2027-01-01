@@ -1,3 +1,5 @@
+<p><img src="brand/logo.svg" alt="ATLAS logo" width="96"></p>
+
 # ATLAS
 
 **Advanced Temporal & Layered Analysis Suite**
@@ -20,7 +22,7 @@ ATLAS provides:
 - SHA-256 and file-size verification without external packages;
 - run-directory discovery and summary ordering;
 - a dependency-free Swift CLI;
-- a macOS SwiftUI application shell using the same `ATLASCore` library;
+- an experimental macOS SwiftUI application using the same `ATLASCore` library;
 - deterministic unit tests using temporary run directories.
 
 No third-party Swift package is required.
@@ -80,25 +82,17 @@ ATLAS rejects an unsupported manifest schema rather than guessing how to interpr
 
 ```text
 ATLAS/
-├── Sources/
-│   ├── Core/
-│   │   ├── Analysis/           Timeline and run summaries
-│   │   ├── Contracts/          Manifest decoder and schema checks
-│   │   ├── Crypto/             Dependency-free SHA-256
-│   │   ├── Data/               File loading, discovery and telemetry
-│   │   ├── Models/             Run/step/artifact/runtime types
-│   │   ├── Validation/         Manifest and artifact validation
-│   │   └── ATLASCore.swift
-│   ├── ATLASCLI/               Command-line interface
-│   └── ATLASApp/               macOS SwiftUI application target
-├── Resources/
-│   └── PreviewData/            HERMES-compatible preview fixtures
-├── Tests/
-│   └── CoreTests/              Portable deterministic tests
-├── CHANGELOG.md
+├── README.md, CHANGELOG.md, VERSION
 ├── Package.swift
-├── VERSION
-└── README.md
+├── brand/logo.svg
+├── src/
+│   ├── core/                   Library: models, decoding, validation, SHA-256 and run loading
+│   ├── cli/                    Command line
+│   └── app/                    SwiftUI application for macOS
+├── tests/
+│   ├── core/                   Tests of the library
+│   └── cli/                    Tests of the built program
+└── examples/                   One run that HERMES could have written
 ```
 
 ## Build and test
@@ -119,15 +113,17 @@ swift build
 
 On macOS, `swift build` also builds the `ATLASApp` SwiftUI executable target.
 
-Release checks run on Linux without SwiftUI or an Apple SDK. They compile and test the real core and CLI, and check SwiftUI source syntax with:
+On macOS, `swift test` also draws every section of the app, light and dark, in a small and a large window. With `ATLAS_SCREENSHOTS=DIRECTORY` it saves the pictures.
+
+Linux has no SwiftUI. The checks there compile and test the core and the CLI, and only look at the syntax of the SwiftUI sources:
 
 ```bash
-swiftc -frontend -parse ATLAS/Sources/ATLASApp/*.swift
-go -C HERMES build -o /tmp/nexus-hermes ./cmd/hermes
+swiftc -frontend -parse ATLAS/src/app/*.swift
+go -C HERMES build -o /tmp/nexus-hermes ./src/hermes
 cargo run --manifest-path scripts/Cargo.toml -- check-hermes-atlas --hermes /tmp/nexus-hermes --atlas ATLAS/.build/debug/atlas
 ```
 
-The last two commands run from the NEXUS repository root. The compatibility check exercises successful runs, preparation failures and duplicate step names using real HERMES and ATLAS executables. Syntax parsing does not type-check SwiftUI APIs or test graphical rendering, file-picker permissions or application launch; those UI behaviors remain unverified by Linux CI.
+The last two commands run from the NEXUS repository root. The compatibility check exercises successful runs, preparation failures and duplicate step names using real HERMES and ATLAS executables. The `macos` job of CI compiles the app, draws it, opens it and keeps the pictures. No test covers the file picker or its permissions.
 
 ## CLI
 
@@ -157,7 +153,7 @@ swift run --package-path ATLAS atlas inspect /path/to/run
 Example output:
 
 ```text
-ATLAS 0.1.1
+ATLAS 1.0.0
 run: integration-ci
 schema: hermes.run_manifest.v1
 scenario: nexus-hermes-v0.1-smoke
@@ -206,7 +202,7 @@ swift run --package-path ATLAS atlas discover /path/to/hermes-runs
 
 ATLAS scans direct child run directories containing `manifest.json`, loads valid manifests, and prints them newest-first. It also lists the runs that it cannot read and then exits with 1.
 
-## macOS application
+## macOS application (experimental)
 
 On macOS the package exposes an `ATLASApp` executable target built with SwiftUI. The application provides:
 
@@ -269,28 +265,17 @@ ATLAS does not modify the loaded run. Inspection is read-only. Deterministic out
 - no implicit network access;
 - no hidden project-specific interpretation.
 
-## Roadmap
+## Stability
 
-### v0.2.x
+| Part | State in 1.x |
+| --- | --- |
+| `hermes.run_manifest.v1` | Supported. ATLAS ignores fields that it does not know, so it also reads later 1.x releases of HERMES |
+| `atlas` commands | Stable names, arguments and exit codes: 0 is success, 1 is an invalid or unreadable run, 2 is a wrong command line |
+| Printed text | For people. It may change |
+| `ATLASCore` library | Stable public API |
+| `ATLASApp` | Experimental. It compiles, opens and is drawn in CI on macOS, but nobody has used it by hand |
 
-- live HERMES HTTP/WebSocket client;
-- continuously updating telemetry timeline;
-- dependency-graph visualization;
-- richer run comparison;
-- filter/search across large run collections.
-
-### v0.3.x
-
-- reusable scientific visualization panels;
-- 3D scene support for compatible geometric/orbital outputs;
-- richer artifact previews;
-- performance work for large telemetry streams.
-
-### v1.0.0
-
-- stable visualization/run-consumption contract;
-- backwards-compatible manifest migration policy;
-- polished macOS application architecture.
+CI tests Linux with Swift 5.9, 6.0 and 6.1, and macOS with its own Swift. A future `hermes.run_manifest.v2` will need a new major release of ATLAS, which will keep reading v1. Live telemetry and run comparison are not part of 1.0.
 
 ## Limitations
 

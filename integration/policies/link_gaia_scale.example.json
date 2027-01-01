@@ -1,0 +1,29 @@
+{
+  "policy_id": "nexus.link.gaia_scale.example.v1",
+  "description": "A planet less like the Earth rolls more event dice. This is a scenario choice, not a scientific relation.",
+  "from": "GAIA",
+  "to": "SCALE",
+  "template": {
+    "seed": 42,
+    "rolls": {
+      "event": {
+        "dice": 2,
+        "sides": 6,
+        "modifier": 0
+      }
+    }
+  },
+  "values": [
+    {
+      "source": "/payload/targets/*/esi_proxy",
+      "reduce": "maximum",
+      "scale": -9,
+      "offset": 10,
+      "minimum": 1,
+      "maximum": 10,
+      "round": true,
+      "target": "/rolls/event/dice",
+      "units": "similarity from 0 to 1 to dice"
+    }
+  ]
+}

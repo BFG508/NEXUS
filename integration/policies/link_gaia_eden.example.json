@@ -1,0 +1,42 @@
+{
+  "policy_id": "nexus.link.gaia_eden.example.v1",
+  "description": "The best candidate for life decides how many agents start, and the number of candidates decides how long the society runs. This is a scenario choice, not a scientific relation.",
+  "from": "GAIA",
+  "to": "EDEN",
+  "template": {
+    "simulation": {
+      "population_size": 120,
+      "generations": 40,
+      "seed": 42
+    },
+    "initial_doctrine_fractions": {
+      "Egoist": 0.25,
+      "Altruist": 0.25,
+      "Utilitarian": 0.25,
+      "StrictReciprocal": 0.25
+    }
+  },
+  "values": [
+    {
+      "source": "/payload/targets/*/esi_proxy",
+      "reduce": "maximum",
+      "scale": 200,
+      "minimum": 40,
+      "maximum": 200,
+      "round": true,
+      "target": "/simulation/population_size",
+      "units": "similarity from 0 to 1 to agents"
+    },
+    {
+      "source": "/payload/targets/*",
+      "reduce": "count",
+      "scale": 10,
+      "offset": 20,
+      "minimum": 20,
+      "maximum": 100,
+      "round": true,
+      "target": "/simulation/generations",
+      "units": "planets to generations"
+    }
+  ]
+}

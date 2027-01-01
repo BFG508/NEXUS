@@ -5,19 +5,19 @@ from pathlib import Path
 
 import pytest
 
-from beam.array import array_factor, progressive_phase_shift
+from beam.array import arrayFactor, progressivePhaseShift
 
-ROOT = Path(__file__).resolve().parents[1]
+SOURCE = Path(__file__).resolve().parents[1] / "src"
 
 
 def run(request):
     text = request if isinstance(request, str) else json.dumps(request)
     return subprocess.run(
-        [sys.executable, "-m", "beam"], input=text, text=True, capture_output=True, cwd=ROOT
+        [sys.executable, "-m", "beam"], input=text, text=True, capture_output=True, cwd=SOURCE
     )
 
 
-def test_gains_match_the_library():
+def test_gainsMatchTheLibrary():
     result = run({
         "frequency_hz": 2.0e9,
         "n_elements": 6,
@@ -28,21 +28,24 @@ def test_gains_match_the_library():
     })
     assert result.returncode == 0, result.stderr
     gains = json.loads(result.stdout)["gains"]
-    phase = progressive_phase_shift(75, frequency_hz=2.0e9)
+    phase = progressivePhaseShift(75, frequencyHz=2.0e9)
     assert gains[0] == pytest.approx(1.0)
-    assert gains[1] == pytest.approx(array_factor(81, phase, n_elements=6, frequency_hz=2.0e9))
+    assert gains[1] == pytest.approx(arrayFactor(81, phase, nElements=6, frequencyHz=2.0e9))
 
 
-@pytest.mark.parametrize("request_body", [
+@pytest.mark.parametrize("requestBody", [
     "not json",
     [],
     {"cases": {}},
     {"cases": [{"target_deg": 75}]},
+    {"cases": [{"target_deg": 75, "realized_angle_deg": 75, "gain": 1}]},
+    {"cases": ["target_deg"]},
     {"cases": [], "frequency": 1e9},
+    {"cases": [{"target_deg": 10**400, "realized_angle_deg": 75}]},
     {"cases": [{"target_deg": 75, "realized_angle_deg": 75}], "frequency_hz": 0},
 ])
-def test_invalid_requests_fail_without_an_answer(request_body):
-    result = run(request_body)
+def test_invalidRequestsFailWithoutAnAnswer(requestBody):
+    result = run(requestBody)
     assert result.returncode == 1
     assert result.stdout == ""
     assert "invalid request" in result.stderr
