@@ -4,7 +4,7 @@ using DataFrames
 using EDEN
 using Random
 
-@testset "EDEN v0.3" begin
+@testset "EDEN" begin
     include("test_games.jl")
     include("test_agents.jl")
     include("test_strategies.jl")
@@ -13,5 +13,6 @@ using Random
     include("test_theory.jl")
     include("test_uncertainty.jl")
     include("test_simulation.jl")
+    include("test_configuration.jl")
     include("test_experiments.jl")
 end

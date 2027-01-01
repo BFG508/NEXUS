@@ -2,6 +2,7 @@ Base.@kwdef struct SimulationParameters
     population_size::Int = 500
     initial_energy::Float64 = 100.0
     initial_doctrine_fractions::NTuple{4,Float64} = (0.25, 0.25, 0.25, 0.25)
+    initial_genomes::NTuple{4,EthicalGenome} = map(default_genome, instances(Doctrine))
     selection_intensity::Float64 = 1.0
     mutation_rate::Float64 = 0.002
     doctrine_mutation_rate::Float64 = 0.0005
@@ -64,6 +65,11 @@ function validate_parameters(params::SimulationParameters)
     params.metabolic_cost >= 0.0 || throw(ArgumentError("metabolic_cost must be non-negative."))
     all(x -> x >= 0.0, params.initial_doctrine_fractions) || throw(ArgumentError("initial_doctrine_fractions cannot contain negative values."))
     sum(params.initial_doctrine_fractions) > 0.0 || throw(ArgumentError("initial_doctrine_fractions must contain positive mass."))
+    for (doctrine, genome) in zip(instances(Doctrine), params.initial_genomes)
+        # Projection would move the genome without telling the caller.
+        genome == project_genome(doctrine, genome) ||
+            throw(ArgumentError("initial_genomes: $(genome) lies outside the admissible region of $(doctrine)."))
+    end
     all(x -> x > 0, params.grid_size) || throw(ArgumentError("grid_size dimensions must be positive."))
     params.neighborhood_radius >= 1 || throw(ArgumentError("neighborhood_radius must be positive."))
     params.memory_capacity >= 0 || throw(ArgumentError("memory_capacity must be non-negative."))
@@ -137,9 +143,9 @@ end
 
 function add_initial_agents!(model, params::SimulationParameters)
     counts = doctrine_counts(params.population_size, params.initial_doctrine_fractions)
-    for (doctrine, count) in zip(instances(Doctrine), counts)
+    for (doctrine, count, genome) in zip(instances(Doctrine), counts, params.initial_genomes)
         for _ in 1:count
-            kwargs = _agent_keywords(doctrine, params)
+            kwargs = _agent_keywords(doctrine, params; genome = genome)
             add_agent!(model; kwargs...)
         end
     end

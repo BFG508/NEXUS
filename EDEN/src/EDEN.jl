@@ -15,6 +15,7 @@ include("metrics.jl")
 include("uncertainty.jl")
 include("theory.jl")
 include("simulation.jl")
+include("configuration.jl")
 include("experiments.jl")
 include("validation.jl")
 
@@ -36,6 +37,7 @@ export Action,
        EthicalGenome,
        PrisonersDilemma,
        SimulationParameters,
+       configured_run,
        InvasionParameters,
        EDENAgent,
        SpatialEDENAgent,

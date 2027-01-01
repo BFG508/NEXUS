@@ -14,7 +14,7 @@ Agents carry a doctrine tag — `Egoist`, `Altruist`, `Utilitarian`, or `StrictR
 
 ### True bounded LRU opponent memory
 
-EDEN v0.3.0 uses bounded least-recently-used memory. Updating an already-known opponent moves that opponent to the most-recent position; once capacity is full, the least recently used opponent is evicted. A memory capacity of zero removes opponent-history information entirely.
+EDEN uses bounded least-recently-used memory. Updating an already-known opponent moves that opponent to the most-recent position; once capacity is full, the least recently used opponent is evicted. A memory capacity of zero removes opponent-history information entirely.
 
 ### Cultural, biological, and hybrid evolution
 
@@ -58,7 +58,7 @@ Invasion summaries use Wilson intervals for the probability of frequency growth.
 
 ### Empirical ESS diagnostics
 
-`empirical_ess_candidates` remains an empirical simulation diagnostic, not a mathematical ESS proof. v0.3.0 strengthens it by requiring complete resident-versus-invader coverage by default and by using the upper bound of the Wilson interval when checking whether invasion success is below the configured threshold.
+`empirical_ess_candidates` remains an empirical simulation diagnostic, not a mathematical ESS proof. It requires complete resident-versus-invader coverage by default and uses the upper bound of the Wilson interval when checking whether invasion success is below the configured threshold.
 
 `empirical_ess_diagnostics` exposes the evidence behind each classification so an incomplete invasion matrix cannot silently appear to support an ESS candidate.
 
@@ -82,6 +82,8 @@ The repository-level adapter can translate that contract into a generic EDEN TOM
 ```bash
 julia --project=EDEN EDEN/scripts/run_configured.jl eden_config.toml eden_metrics.csv
 ```
+
+`[genome_centers.<doctrine>]` sets the initial genome of a doctrine. Unknown keys and genomes outside the region of their doctrine are errors.
 
 EDEN metrics can then be normalized by the integration layer as `nexus.society_state.v1`.
 
@@ -192,7 +194,7 @@ This avoids initializing the unused GLMakie backend during project-wide precompi
 - Cultural imitation and biological reproduction encode different mechanisms and should not be conflated.
 - Bounded memory changes the information structure of the game and can materially affect reciprocal strategies.
 - `empirical_ess_candidates` is a finite-simulation diagnostic; complete coverage and Wilson uncertainty reduce false confidence but do not constitute a formal ESS proof.
-- Frequency growth can occur while absolute invader count falls, which is why v0.3.0 reports both quantities.
+- Frequency growth can occur while absolute invader count falls, which is why EDEN reports both quantities.
 - Replicator comparisons are meaningful only under controlled simplifications where mean-field assumptions are approximately relevant.
 - Single-seed trajectories are demonstrations, not population-level statistical evidence.
 - ETHOS-derived NEXUS initialization requires an explicit scenario policy and is not empirical identification of ethical traits from language.

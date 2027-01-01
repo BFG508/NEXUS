@@ -16,6 +16,7 @@ function replace_parameters(params::SimulationParameters; kwargs...)
         population_size = params.population_size,
         initial_energy = params.initial_energy,
         initial_doctrine_fractions = params.initial_doctrine_fractions,
+        initial_genomes = params.initial_genomes,
         selection_intensity = params.selection_intensity,
         mutation_rate = params.mutation_rate,
         doctrine_mutation_rate = params.doctrine_mutation_rate,

@@ -1,6 +1,6 @@
 # EDEN model
 
-EDEN v0.3.0 is an agent-based evolutionary-game model built around repeated Prisoner's Dilemma interactions. Each agent has an energy state, a doctrine tag, a continuous ethical genome, bounded opponent memory, and demographic metadata.
+EDEN is an agent-based evolutionary-game model built around repeated Prisoner's Dilemma interactions. Each agent has an energy state, a doctrine tag, a continuous ethical genome, bounded opponent memory, and demographic metadata.
 
 ## Interaction state
 

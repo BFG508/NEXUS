@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.3.1 - 2026-09-18
+
+- `run_configured.jl` applies the `genome_centers` of its configuration. They used to be ignored.
+- Added `initial_genomes` to `SimulationParameters`. A genome outside the region of its doctrine is an error instead of being moved without notice.
+- Added `configured_run`, which translates a parsed configuration. Unknown keys are errors.
+
 ## v0.3.0 — NEXUS Integration & Inference Release
 
 - Replaced insertion/FIFO-like bounded opponent memory with true least-recently-used behavior.
