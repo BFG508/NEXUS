@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -24,7 +25,7 @@ func Load(path string) (Scenario, []byte, error) {
 		return Scenario{}, data, fmt.Errorf("scenario is empty")
 	}
 	if trimmed[0] == '{' || strings.EqualFold(filepath.Ext(path), ".json") {
-		if err := json.Unmarshal(data, &value); err != nil {
+		if err := decodeJSON(data, &value); err != nil {
 			return Scenario{}, data, fmt.Errorf("decode JSON scenario: %w", err)
 		}
 	} else {
@@ -36,6 +37,53 @@ func Load(path string) (Scenario, []byte, error) {
 	return value, data, nil
 }
 
+// decodeJSON rejects unknown fields, repeated fields and trailing content, which
+// encoding/json would otherwise ignore.
+func decodeJSON(data []byte, value *Scenario) error {
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	if err := rejectRepeatedFields(decoder, ""); err != nil {
+		return err
+	}
+	if _, err := decoder.Token(); err != io.EOF {
+		return fmt.Errorf("unexpected content after the scenario object")
+	}
+	decoder = json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	return decoder.Decode(value)
+}
+
+func rejectRepeatedFields(decoder *json.Decoder, path string) error {
+	token, err := decoder.Token()
+	if err != nil {
+		return err
+	}
+	delimiter, ok := token.(json.Delim)
+	if !ok {
+		return nil
+	}
+	seen := map[string]bool{}
+	for index := 0; decoder.More(); index++ {
+		child := fmt.Sprintf("%s[%d]", path, index)
+		if delimiter == '{' {
+			key, err := decoder.Token()
+			if err != nil {
+				return err
+			}
+			child = fmt.Sprintf("%s.%v", path, key)
+			if name := key.(string); seen[name] {
+				return fmt.Errorf("repeated field %s", strings.TrimPrefix(child, "."))
+			} else {
+				seen[name] = true
+			}
+		}
+		if err := rejectRepeatedFields(decoder, child); err != nil {
+			return err
+		}
+	}
+	_, err = decoder.Token()
+	return err
+}
+
 func parseYAMLSubset(data []byte) (Scenario, error) {
 	value := Scenario{Steps: map[string]Step{}}
 	scanner := bufio.NewScanner(bytes.NewReader(data))
@@ -43,6 +91,12 @@ func parseYAMLSubset(data []byte) (Scenario, error) {
 	section := ""
 	currentStep := ""
 	stepSubsection := ""
+	seen := map[string]bool{}
+	repeated := func(parts ...string) bool {
+		key := strings.Join(parts, "\x00")
+		defer func() { seen[key] = true }()
+		return seen[key]
+	}
 
 	for scanner.Scan() {
 		lineNo++
@@ -64,6 +118,9 @@ func parseYAMLSubset(data []byte) (Scenario, error) {
 			key, scalar, ok := splitKeyValue(text)
 			if !ok {
 				return Scenario{}, yamlError(lineNo, "expected top-level key: value")
+			}
+			if repeated(key) {
+				return Scenario{}, yamlError(lineNo, fmt.Sprintf("repeated key %q", key))
 			}
 			switch key {
 			case "version":
@@ -120,6 +177,9 @@ func parseYAMLSubset(data []byte) (Scenario, error) {
 			if !ok {
 				return Scenario{}, yamlError(lineNo, "expected step property key: value")
 			}
+			if repeated("steps", currentStep, key) {
+				return Scenario{}, yamlError(lineNo, fmt.Sprintf("repeated step property %q", key))
+			}
 			step := value.Steps[currentStep]
 			switch key {
 			case "command":
@@ -162,6 +222,9 @@ func parseYAMLSubset(data []byte) (Scenario, error) {
 				key, scalar, ok := splitKeyValue(text)
 				if !ok || key == "" {
 					return Scenario{}, yamlError(lineNo, "expected environment KEY: value")
+				}
+				if repeated("steps", currentStep, "env", key) {
+					return Scenario{}, yamlError(lineNo, fmt.Sprintf("repeated environment variable %q", key))
 				}
 				if step.Env == nil {
 					step.Env = map[string]string{}
@@ -230,7 +293,8 @@ func stripComment(s string) string {
 			quote = r
 			continue
 		}
-		if r == '#' {
+		// YAML only starts a comment at the beginning or after a space.
+		if r == '#' && (i == 0 || s[i-1] == ' ') {
 			return strings.TrimRight(s[:i], " ")
 		}
 	}
@@ -262,7 +326,10 @@ func parseInlineList(s string) ([]string, error) {
 	if body == "" {
 		return nil, nil
 	}
-	parts := strings.Split(body, ",")
+	parts, err := splitInlineItems(body)
+	if err != nil {
+		return nil, err
+	}
 	items := make([]string, 0, len(parts))
 	for _, part := range parts {
 		item := unquoteScalar(part)
@@ -272,6 +339,35 @@ func parseInlineList(s string) ([]string, error) {
 		items = append(items, item)
 	}
 	return items, nil
+}
+
+// splitInlineItems splits at commas outside quotes.
+func splitInlineItems(body string) ([]string, error) {
+	var parts []string
+	var quote rune
+	escaped := false
+	start := 0
+	for i, r := range body {
+		switch {
+		case escaped:
+			escaped = false
+		case quote == '"' && r == '\\':
+			escaped = true
+		case quote != 0:
+			if r == quote {
+				quote = 0
+			}
+		case (r == '"' || r == '\'') && strings.TrimSpace(body[start:i]) == "":
+			quote = r
+		case r == ',':
+			parts = append(parts, body[start:i])
+			start = i + 1
+		}
+	}
+	if quote != 0 {
+		return nil, fmt.Errorf("inline list contains an unterminated quote")
+	}
+	return append(parts, body[start:]), nil
 }
 
 func setList(step *Step, key string, items []string) {

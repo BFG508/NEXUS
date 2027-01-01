@@ -2,6 +2,7 @@ package runner
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -21,7 +22,8 @@ import (
 	"github.com/BFG508/NEXUS/HERMES/pkg/protocol"
 )
 
-const Version = "0.1.0"
+// Version must match the VERSION file of the project.
+const Version = "0.1.1"
 
 // Options controls one HERMES execution.
 type Options struct {
@@ -121,27 +123,45 @@ func Run(ctx context.Context, scenarioPath string, options Options) Outcome {
 		return Outcome{Layout: layout, Manifest: runManifest, Err: err}
 	}
 
-	failed := false
+	// A failure only blocks the steps that depend on it. Independent branches
+	// still run, unless the caller cancels the whole run.
+	unavailable := map[string]bool{}
 	var runErr error
 	for i, name := range order {
-		if failed {
+		reason := ""
+		for _, dep := range value.Steps[name].DependsOn {
+			if unavailable[dep] {
+				reason = fmt.Sprintf("blocked because step %s did not succeed", dep)
+				break
+			}
+		}
+		if reason == "" && ctx.Err() != nil {
+			reason = "blocked because the run was canceled"
+			if runErr == nil {
+				runErr = errors.New("run canceled")
+			}
+		}
+		if reason != "" {
+			unavailable[name] = true
 			runManifest.Steps[i].Status = protocol.StatusBlocked
-			runManifest.Steps[i].Error = "blocked because an earlier step failed"
-			_ = writer.Emit(telemetry.Event{RunID: runID, Step: name, State: string(protocol.StatusBlocked)})
+			runManifest.Steps[i].Error = reason
+			_ = writer.Emit(telemetry.Event{RunID: runID, Step: name, State: string(protocol.StatusBlocked), Message: reason})
 			continue
 		}
 		stepRecord, stepErr := executeStep(ctx, value.Steps[name], name, layout, runID, scenarioDir, workingDirectory, effectiveSeed, writer)
 		runManifest.Steps[i] = stepRecord
 		if stepErr != nil {
-			failed = true
-			runErr = fmt.Errorf("step %s failed: %w", name, stepErr)
+			unavailable[name] = true
+			if runErr == nil {
+				runErr = fmt.Errorf("step %s failed: %w", name, stepErr)
+			}
 		}
 		_ = manifest.WriteAtomic(layout.ManifestPath, runManifest)
 	}
 
 	finish := time.Now().UTC()
 	runManifest.FinishedAt = &finish
-	if failed {
+	if runErr != nil {
 		runManifest.Status = protocol.StatusFailed
 		_ = writer.Emit(telemetry.Event{RunID: runID, State: string(protocol.StatusFailed), Message: runErr.Error()})
 	} else {
@@ -238,13 +258,17 @@ func executeStep(
 	finish := time.Now().UTC()
 	record.FinishedAt = &finish
 	record.DurationMS = finish.Sub(start).Milliseconds()
-	record.ExitCode = &result.ExitCode
+	if result.Started {
+		record.ExitCode = &result.ExitCode
+	}
 	record.TimedOut = result.TimedOut
 
 	if result.Err != nil {
 		message := result.Err.Error()
 		if result.TimedOut {
 			message = fmt.Sprintf("process exceeded timeout of %d seconds", step.TimeoutSeconds)
+		} else if result.Canceled {
+			message = "process stopped because the run was canceled"
 		}
 		record.Status = protocol.StatusFailed
 		record.Error = message
@@ -255,9 +279,11 @@ func executeStep(
 	for _, declared := range step.Artifacts {
 		expanded, err := scenario.Expand(declared, builtins)
 		if err != nil {
+			wrapped := fmt.Errorf("declared artifact %q: %w", declared, err)
 			record.Status = protocol.StatusFailed
-			record.Error = err.Error()
-			return record, err
+			record.Error = wrapped.Error()
+			_ = writer.Emit(telemetry.Event{RunID: runID, Step: name, State: string(protocol.StatusFailed), Message: wrapped.Error()})
+			return record, wrapped
 		}
 		if !filepath.IsAbs(expanded) {
 			expanded = filepath.Join(workingDirectory, expanded)

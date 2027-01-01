@@ -8,7 +8,7 @@ HERMES contains **no scientific model of its own**. It does not know how ASTRA g
 
 ## Core capabilities
 
-HERMES v0.1.0 implements:
+HERMES implements:
 
 - Scenario v1 loading from JSON or a constrained YAML subset.
 - Structural and semantic scenario validation.
@@ -16,7 +16,7 @@ HERMES v0.1.0 implements:
 - Sequential dependency-aware execution of arbitrary local processes.
 - Per-step timeouts and process exit-code capture.
 - Explicit environment overrides without serializing the caller's full environment.
-- Failure propagation: a failed step blocks all remaining unexecuted work in v0.1.0.
+- Failure propagation: a failed step blocks the steps that depend on it, directly or not. Independent steps still run.
 - Runtime variable expansion for portable scenarios.
 - Structured stdout/stderr logs for every step.
 - JSONL telemetry for run and step lifecycle events.
@@ -260,19 +260,19 @@ HERMES itself contains none of those adapters. This preserves standalone release
 
 ## Failure semantics
 
-v0.1.0 uses deterministic sequential execution. When a step fails because of a non-zero exit code, timeout, variable error, or missing declared artifact:
+HERMES uses deterministic sequential execution. When a step fails because of a non-zero exit code, timeout, variable error, or missing declared artifact:
 
 1. the failing step is recorded as `failed`;
 2. the run is recorded as `failed`;
-3. all steps that have not yet run are recorded as `blocked`;
+3. the steps that depend on it, directly or not, are recorded as `blocked`, and the rest still run;
 4. logs, telemetry, and the manifest are still finalized;
 5. the CLI exits non-zero.
 
-This intentionally conservative behavior makes partial execution explicit. Concurrent branch scheduling and more granular keep-going policies are deferred.
+Ctrl+C and SIGTERM stop the running step. The steps that have not run are recorded as `blocked`, and the logs, telemetry and manifest are finalized too. On Unix a timeout or a signal stops the whole process tree of the step. On Windows it stops only the direct child.
 
 ## Security boundary
 
-A HERMES scenario is executable configuration. `command` and `args` launch local processes with the current user's permissions. HERMES v0.1.0 does **not** sandbox processes, enforce resource quotas, isolate containers, or authenticate scenario authors. Only run trusted scenarios.
+A HERMES scenario is executable configuration. `command` and `args` launch local processes with the current user's permissions. HERMES does **not** sandbox processes, enforce resource quotas, isolate containers, or authenticate scenario authors. Only run trusted scenarios.
 
 ## Roadmap
 
@@ -298,4 +298,4 @@ A HERMES scenario is executable configuration. `command` and `args` launch local
 
 ## Limitations
 
-HERMES v0.1.0 is a local engineering orchestrator, not a workflow-security boundary or distributed scheduler. It does not validate the scientific meaning of project outputs. NEXUS JSON contracts and cross-domain policies remain the responsibility of the repository-level integration layer.
+HERMES is a local engineering orchestrator, not a workflow-security boundary or distributed scheduler. It does not validate the scientific meaning of project outputs. NEXUS JSON contracts and cross-domain policies remain the responsibility of the repository-level integration layer.

@@ -52,3 +52,34 @@ func TestTimeout(t *testing.T) {
 		t.Fatalf("expected timeout, got %#v", result)
 	}
 }
+
+// The child used to survive the timeout and write its file afterwards.
+func TestTimeoutStopsTheProcessTree(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("shell fixture is Unix-specific")
+	}
+	dir := t.TempDir()
+	output, err := os.Create(filepath.Join(dir, "output"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer output.Close()
+	result := Run(context.Background(), Request{
+		Command: "sh", Args: []string{"-c", "(sleep 1; touch survived) & wait"}, Directory: dir,
+		Timeout: 100 * time.Millisecond, Stdout: output, Stderr: output,
+	})
+	if !result.TimedOut || !result.Started {
+		t.Fatalf("expected timeout, got %#v", result)
+	}
+	time.Sleep(1300 * time.Millisecond)
+	if _, err := os.Stat(filepath.Join(dir, "survived")); !os.IsNotExist(err) {
+		t.Fatalf("the child process outlived the timeout: %v", err)
+	}
+}
+
+func TestMissingCommandNeverStarts(t *testing.T) {
+	result := Run(context.Background(), Request{Command: "hermes-missing-command", Directory: t.TempDir()})
+	if result.Err == nil || result.Started {
+		t.Fatalf("unexpected result: %#v", result)
+	}
+}

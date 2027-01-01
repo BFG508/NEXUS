@@ -41,7 +41,7 @@ type StepRecord struct {
 	Error       string            `json:"error,omitempty"`
 }
 
-// RunManifest is the durable HERMES v0.1.0 run record.
+// RunManifest is the durable HERMES run record.
 type RunManifest struct {
 	Schema           string                  `json:"schema"`
 	HermesVersion    string                  `json:"hermes_version"`

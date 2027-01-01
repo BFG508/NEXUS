@@ -11,7 +11,7 @@ var stepNamePattern = regexp.MustCompile(`^[A-Za-z0-9._-]+$`)
 // Validate performs Scenario v1 structural and semantic validation.
 func Validate(value Scenario) error {
 	if value.Version != 1 {
-		return fmt.Errorf("unsupported scenario version %d; HERMES v0.1.0 supports version 1", value.Version)
+		return fmt.Errorf("unsupported scenario version %d; this HERMES supports version 1", value.Version)
 	}
 	if value.Name == "" {
 		return fmt.Errorf("scenario name is required")
@@ -28,8 +28,9 @@ func Validate(value Scenario) error {
 
 	for _, name := range names {
 		step := value.Steps[name]
-		if !stepNamePattern.MatchString(name) {
-			return fmt.Errorf("step %q has invalid name; use letters, numbers, '.', '_' or '-'", name)
+		// "." and ".." would place the artifacts of the step outside its directory.
+		if !stepNamePattern.MatchString(name) || name == "." || name == ".." {
+			return fmt.Errorf("step %q has invalid name; use letters, numbers, '.', '_' or '-', and not '.' or '..'", name)
 		}
 		if step.Command == "" {
 			return fmt.Errorf("step %q: command is required", name)

@@ -2,7 +2,6 @@ package executor
 
 import (
 	"context"
-	"errors"
 	"os"
 	"os/exec"
 	"time"
@@ -21,37 +20,70 @@ type Request struct {
 
 // Result captures observable process completion information.
 type Result struct {
+	// Started is false when the process never ran, so there is no exit code.
+	Started  bool
 	ExitCode int
 	TimedOut bool
+	// Canceled is true when the parent context ended the process.
+	Canceled bool
 	Err      error
 }
 
-// Run executes one local process with an optional timeout.
-func Run(parent context.Context, request Request) Result {
-	ctx := parent
-	cancel := func() {}
-	if request.Timeout > 0 {
-		ctx, cancel = context.WithTimeout(parent, request.Timeout)
-	}
-	defer cancel()
+// terminationGrace is the time a process tree has to stop after the first signal.
+const terminationGrace = 2 * time.Second
 
-	cmd := exec.CommandContext(ctx, request.Command, request.Args...)
+// Run executes one local process with an optional timeout. When the timeout or
+// the parent context expires, it stops the whole process tree.
+func Run(parent context.Context, request Request) Result {
+	if err := parent.Err(); err != nil {
+		return Result{Canceled: true, Err: err}
+	}
+	cmd := exec.Command(request.Command, request.Args...)
 	cmd.Dir = request.Directory
 	cmd.Stdout = request.Stdout
 	cmd.Stderr = request.Stderr
 	cmd.Env = mergedEnvironment(request.Env)
+	isolate(cmd)
+	if err := cmd.Start(); err != nil {
+		return Result{Err: err}
+	}
 
-	err := cmd.Run()
-	result := Result{Err: err, ExitCode: 0}
-	if cmd.ProcessState != nil {
-		result.ExitCode = cmd.ProcessState.ExitCode()
-	} else if err != nil {
-		result.ExitCode = -1
+	done := make(chan error, 1)
+	go func() { done <- cmd.Wait() }()
+	var expired <-chan time.Time
+	if request.Timeout > 0 {
+		timer := time.NewTimer(request.Timeout)
+		defer timer.Stop()
+		expired = timer.C
 	}
-	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+
+	result := Result{Started: true}
+	select {
+	case result.Err = <-done:
+	case <-expired:
 		result.TimedOut = true
+		stop(cmd, done)
+		result.Err = context.DeadlineExceeded
+	case <-parent.Done():
+		result.Canceled = true
+		stop(cmd, done)
+		result.Err = parent.Err()
 	}
+	result.ExitCode = cmd.ProcessState.ExitCode()
 	return result
+}
+
+// stop asks the process tree to end and kills what remains after the grace period.
+func stop(cmd *exec.Cmd, done <-chan error) {
+	interruptTree(cmd)
+	select {
+	case <-done:
+		// The leader has ended. Its children may still be running.
+		killTree(cmd)
+	case <-time.After(terminationGrace):
+		killTree(cmd)
+		<-done
+	}
 }
 
 func mergedEnvironment(overrides map[string]string) []string {

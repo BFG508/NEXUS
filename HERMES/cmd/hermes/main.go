@@ -5,7 +5,9 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"os/signal"
 	"strconv"
+	"syscall"
 	"time"
 
 	"github.com/BFG508/NEXUS/HERMES/internal/manifest"
@@ -103,7 +105,10 @@ func runCommand(args []string) error {
 		}
 		seed = &value
 	}
-	outcome := runner.Run(context.Background(), fs.Arg(0), runner.Options{
+	// Ctrl+C and SIGTERM stop the current process tree and finalize the manifest.
+	ctx, release := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer release()
+	outcome := runner.Run(ctx, fs.Arg(0), runner.Options{
 		RunsDir: *runsDir, RunID: *runID, SeedOverride: seed,
 	})
 	if outcome.Layout.RunDir != "" {

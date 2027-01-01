@@ -8,6 +8,7 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/BFG508/NEXUS/HERMES/internal/manifest"
 	"github.com/BFG508/NEXUS/HERMES/internal/scenario"
@@ -171,5 +172,89 @@ steps:
 	}
 	if outcome.Manifest.Steps[0].Status != protocol.StatusFailed || outcome.Manifest.Steps[1].Status != protocol.StatusBlocked {
 		t.Fatalf("unexpected statuses: %#v", outcome.Manifest.Steps)
+	}
+}
+
+func TestVersionMatchesTheVersionFile(t *testing.T) {
+	data, err := os.ReadFile(filepath.Join("..", "..", "VERSION"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.TrimSpace(string(data)); got != Version {
+		t.Fatalf("VERSION is %s, the constant is %s", got, Version)
+	}
+}
+
+func runSteps(t *testing.T, ctx context.Context, steps map[string]scenario.Step) Outcome {
+	t.Helper()
+	if runtime.GOOS == "windows" {
+		t.Skip("shell fixture is Unix-specific")
+	}
+	dir := t.TempDir()
+	path := filepath.Join(dir, "scenario.json")
+	data, err := json.Marshal(scenario.Scenario{Version: 1, Name: "case", Steps: steps})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, data, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return Run(ctx, path, Options{RunsDir: filepath.Join(dir, "runs"), RunID: "case"})
+}
+
+func statuses(outcome Outcome) map[string]protocol.Status {
+	result := map[string]protocol.Status{}
+	for _, step := range outcome.Manifest.Steps {
+		result[step.Name] = step.Status
+	}
+	return result
+}
+
+func TestFailureOnlyBlocksItsDependents(t *testing.T) {
+	outcome := runSteps(t, context.Background(), map[string]scenario.Step{
+		"a_fails":      {Command: "sh", Args: []string{"-c", "exit 3"}},
+		"b_dependent":  {Command: "true", DependsOn: []string{"a_fails"}},
+		"c_transitive": {Command: "true", DependsOn: []string{"b_dependent"}},
+		"d_free":       {Command: "true"},
+	})
+	got := statuses(outcome)
+	if got["a_fails"] != protocol.StatusFailed || got["b_dependent"] != protocol.StatusBlocked ||
+		got["c_transitive"] != protocol.StatusBlocked || got["d_free"] != protocol.StatusSucceeded {
+		t.Fatalf("unexpected statuses: %v", got)
+	}
+	if outcome.Err == nil || outcome.Manifest.Status != protocol.StatusFailed {
+		t.Fatalf("the run must fail: %v, %s", outcome.Err, outcome.Manifest.Status)
+	}
+}
+
+func TestCanceledRunIsFinalized(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
+	defer cancel()
+	outcome := runSteps(t, ctx, map[string]scenario.Step{
+		"a_slow":  {Command: "sleep", Args: []string{"30"}},
+		"b_later": {Command: "true"},
+	})
+	loaded, err := manifest.Load(outcome.Layout.RunDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if outcome.Err == nil || loaded.Status != protocol.StatusFailed || loaded.FinishedAt == nil {
+		t.Fatalf("the manifest was not finalized: %#v", loaded)
+	}
+	if loaded.Steps[0].Status != protocol.StatusFailed || loaded.Steps[0].TimedOut || loaded.Steps[1].Status != protocol.StatusBlocked {
+		t.Fatalf("unexpected steps: %#v", loaded.Steps)
+	}
+}
+
+func TestArtifactExpansionFailureIsRecorded(t *testing.T) {
+	outcome := runSteps(t, context.Background(), map[string]scenario.Step{
+		"a": {Command: "true", Artifacts: []string{"${NEXUS_TEST_UNDEFINED_PREPARATION_VARIABLE}"}},
+	})
+	data, err := os.ReadFile(outcome.Layout.TelemetryPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(data), `"step":"a","state":"failed"`) {
+		t.Fatalf("missing failure event:\n%s", data)
 	}
 }
