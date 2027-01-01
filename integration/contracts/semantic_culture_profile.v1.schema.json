@@ -22,10 +22,12 @@
       ],
       "properties": {
         "project": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1
         },
         "version": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1
         }
       },
       "additionalProperties": true
@@ -39,13 +41,68 @@
       ],
       "properties": {
         "analysis_language": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1
         },
         "comparison": {
-          "type": "object"
+          "type": "object",
+          "required": [
+            "reference",
+            "target"
+          ],
+          "properties": {
+            "reference": {
+              "type": "string",
+              "minLength": 1
+            },
+            "target": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "additionalProperties": true
         },
         "concepts": {
-          "type": "array"
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "semantic_shift",
+              "bootstrap_sufficient"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "label": {
+                "type": "string"
+              },
+              "semantic_shift": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "bootstrap_sufficient": {
+                "type": "boolean"
+              },
+              "valence_reference": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "valence_target": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              }
+            },
+            "additionalProperties": true
+          }
         }
       },
       "additionalProperties": true

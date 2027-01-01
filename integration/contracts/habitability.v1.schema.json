@@ -22,10 +22,12 @@
       ],
       "properties": {
         "project": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1
         },
         "version": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1
         }
       },
       "additionalProperties": true
@@ -38,10 +40,47 @@
       ],
       "properties": {
         "system_id": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1
         },
         "targets": {
-          "type": "array"
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "planet_id",
+              "esi_proxy"
+            ],
+            "properties": {
+              "planet_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "esi_proxy": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "minimum": 0,
+                "maximum": 1
+              },
+              "equilibrium_temp_k": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "exclusiveMinimum": 0
+              },
+              "radius_earth": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "exclusiveMinimum": 0
+              }
+            },
+            "additionalProperties": true
+          }
         }
       },
       "additionalProperties": true

@@ -22,10 +22,12 @@
       ],
       "properties": {
         "project": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1
         },
         "version": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1
         }
       },
       "additionalProperties": true
@@ -40,16 +42,49 @@
       ],
       "properties": {
         "generation": {
-          "type": "integer"
+          "type": "integer",
+          "minimum": 0
         },
         "population_size": {
-          "type": "integer"
+          "type": "integer",
+          "minimum": 0
         },
         "doctrine_fractions": {
-          "type": "object"
+          "type": "object",
+          "required": [
+            "Egoist",
+            "Altruist",
+            "Utilitarian",
+            "StrictReciprocal"
+          ],
+          "properties": {
+            "Egoist": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "Altruist": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "Utilitarian": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "StrictReciprocal": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            }
+          },
+          "additionalProperties": true
         },
         "cooperation_rate": {
-          "type": "number"
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
         }
       },
       "additionalProperties": true

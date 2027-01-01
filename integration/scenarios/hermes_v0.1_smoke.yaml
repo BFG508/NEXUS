@@ -5,39 +5,54 @@ working_directory: ../..
 
 steps:
   scale_spartan:
-    command: python3
+    command: cargo
     args:
-      - integration/adapters/apply_scale_event.py
+      - run
+      - --quiet
+      - --manifest-path
+      - integration/Cargo.toml
+      - --
+      - apply-scale-event
       - integration/fixtures/tactical_state.json
       - integration/fixtures/stochastic_event.json
       - ${STEP_ARTIFACT_DIR}/tactical_state.json
-    timeout_seconds: 30
+    timeout_seconds: 300
     artifacts:
       - ${STEP_ARTIFACT_DIR}/tactical_state.json
 
   beam:
-    command: python3
+    command: cargo
     depends_on:
       - scale_spartan
     args:
-      - integration/adapters/beam_from_tactical.py
+      - run
+      - --quiet
+      - --manifest-path
+      - integration/Cargo.toml
+      - --
+      - beam-from-tactical
       - ${RUN_DIR}/artifacts/scale_spartan/tactical_state.json
       - ${STEP_ARTIFACT_DIR}/communication_state.json
-    timeout_seconds: 30
+    timeout_seconds: 120
     artifacts:
       - ${STEP_ARTIFACT_DIR}/communication_state.json
 
   aegis_case:
-    command: python3
+    command: cargo
     depends_on:
       - beam
     args:
-      - integration/adapters/build_aegis_case.py
+      - run
+      - --quiet
+      - --manifest-path
+      - integration/Cargo.toml
+      - --
+      - build-aegis-case
       - ${RUN_DIR}/artifacts/scale_spartan/tactical_state.json
       - ${RUN_DIR}/artifacts/beam/communication_state.json
       - integration/policies/aegis_from_nexus.example.json
       - ${STEP_ARTIFACT_DIR}/aegis_case.toml
-    timeout_seconds: 30
+    timeout_seconds: 120
     artifacts:
       - ${STEP_ARTIFACT_DIR}/aegis_case.toml
 
@@ -60,14 +75,19 @@ steps:
       - ${STEP_ARTIFACT_DIR}/aegis_analysis.json
 
   levi_request:
-    command: python3
+    command: cargo
     depends_on:
       - beam
     args:
-      - integration/adapters/build_levi_request.py
+      - run
+      - --quiet
+      - --manifest-path
+      - integration/Cargo.toml
+      - --
+      - build-levi-request
       - integration/fixtures/stellar_system.json
       - ${RUN_DIR}/artifacts/beam/communication_state.json
       - ${STEP_ARTIFACT_DIR}/trajectory_request.json
-    timeout_seconds: 30
+    timeout_seconds: 120
     artifacts:
       - ${STEP_ARTIFACT_DIR}/trajectory_request.json

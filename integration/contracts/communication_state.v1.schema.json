@@ -22,10 +22,12 @@
       ],
       "properties": {
         "project": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1
         },
         "version": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1
         }
       },
       "additionalProperties": true
@@ -36,8 +38,45 @@
         "links"
       ],
       "properties": {
+        "frequency_hz": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
         "links": {
-          "type": "array"
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "asset_id",
+              "normalized_array_gain",
+              "status"
+            ],
+            "properties": {
+              "asset_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "target_deg": {
+                "type": "number"
+              },
+              "realized_angle_deg": {
+                "type": "number"
+              },
+              "normalized_array_gain": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "status": {
+                "enum": [
+                  "NOMINAL",
+                  "DEGRADED",
+                  "FAILED"
+                ]
+              }
+            },
+            "additionalProperties": true
+          }
         }
       },
       "additionalProperties": true

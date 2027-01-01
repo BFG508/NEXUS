@@ -27,7 +27,7 @@ targets <- lapply(seq_len(nrow(scored)), function(i) {
 })
 value <- list(
   schema = "nexus.habitability.v1",
-  producer = list(project = "GAIA", version = "0.1.0"),
+  producer = list(project = "GAIA", version = trimws(readLines(file.path(nexus_root, "GAIA", "VERSION"), n = 1, warn = FALSE))),
   payload = list(
     system_id = "external-or-astra",
     targets = targets,

@@ -30,7 +30,7 @@ function contract_for_system(system::System, seed::Int)
     end
     return Dict(
         "schema" => "nexus.stellar_system.v1",
-        "producer" => Dict("project" => "ASTRA", "version" => "0.1.0"),
+        "producer" => Dict("project" => "ASTRA", "version" => string(pkgversion(astra))),
         "payload" => Dict(
             "system_id" => star.name,
             "seed" => seed,
@@ -49,8 +49,8 @@ end
 
 seed = length(ARGS) >= 1 ? parse(Int, ARGS[1]) : 42
 output = length(ARGS) >= 2 ? abspath(ARGS[2]) : joinpath(NEXUS_ROOT, "integration", "generated", "stellar_system.json")
-Random.seed!(seed)
-system = generate_system(generate_star())
+rng = Xoshiro(seed)
+system = generate_system(generate_star(; rng); rng)
 mkpath(dirname(output))
 open(output, "w") do io
     JSON.print(io, contract_for_system(system, seed), 4)

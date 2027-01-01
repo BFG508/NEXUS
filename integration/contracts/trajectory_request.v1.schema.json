@@ -22,10 +22,12 @@
       ],
       "properties": {
         "project": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1
         },
         "version": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1
         }
       },
       "additionalProperties": true
@@ -39,13 +41,83 @@
       ],
       "properties": {
         "origin": {
-          "type": "object"
+          "type": "object",
+          "required": [
+            "id",
+            "semimajor_axis_au",
+            "eccentricity"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "semimajor_axis_au": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "eccentricity": {
+              "type": "number",
+              "minimum": 0,
+              "exclusiveMaximum": 1
+            }
+          },
+          "additionalProperties": true
         },
         "target": {
-          "type": "object"
+          "type": "object",
+          "required": [
+            "id",
+            "semimajor_axis_au",
+            "eccentricity"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "semimajor_axis_au": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "eccentricity": {
+              "type": "number",
+              "minimum": 0,
+              "exclusiveMaximum": 1
+            }
+          },
+          "additionalProperties": true
         },
         "constraints": {
-          "type": "object"
+          "type": "object",
+          "required": [
+            "minimum_communication_gain",
+            "observed_communication_gain",
+            "communication_requirement_met",
+            "mu_star_mass_solar"
+          ],
+          "properties": {
+            "minimum_communication_gain": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "Required normalized array gain, chosen by the scenario."
+            },
+            "observed_communication_gain": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "Lowest gain among the links of the communication state."
+            },
+            "communication_requirement_met": {
+              "type": "boolean"
+            },
+            "mu_star_mass_solar": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          },
+          "additionalProperties": true
         }
       },
       "additionalProperties": true

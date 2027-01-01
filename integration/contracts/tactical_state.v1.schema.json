@@ -22,10 +22,12 @@
       ],
       "properties": {
         "project": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1
         },
         "version": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1
         }
       },
       "additionalProperties": true
@@ -37,7 +39,45 @@
       ],
       "properties": {
         "assets": {
-          "type": "array"
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "type",
+              "integrity",
+              "delta_v"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "type": {
+                "type": "string",
+                "minLength": 1
+              },
+              "integrity": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100
+              },
+              "delta_v": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 99999
+              },
+              "beam_target_deg": {
+                "type": "number",
+                "description": "Commanded beam angle from the array axis, in degrees."
+              },
+              "pointing_error_deg": {
+                "type": "number",
+                "description": "Realized angle minus commanded angle, in degrees."
+              }
+            },
+            "additionalProperties": true
+          }
         }
       },
       "additionalProperties": true

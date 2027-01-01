@@ -22,10 +22,12 @@
       ],
       "properties": {
         "project": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1
         },
         "version": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1
         }
       },
       "additionalProperties": true
@@ -40,16 +42,37 @@
       ],
       "properties": {
         "event_id": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1
         },
         "event_type": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1
         },
         "severity": {
-          "type": "number"
+          "type": "number",
+          "minimum": 0
         },
         "modifiers": {
-          "type": "object"
+          "type": "object",
+          "required": [],
+          "properties": {
+            "asset_ids": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "description": "Assets that the event changes. Omit the field to change every asset. An empty list changes none."
+            },
+            "integrity_delta": {
+              "type": "integer"
+            },
+            "delta_v_delta": {
+              "type": "integer"
+            }
+          },
+          "additionalProperties": true
         }
       },
       "additionalProperties": true

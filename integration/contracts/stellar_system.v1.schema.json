@@ -22,10 +22,12 @@
       ],
       "properties": {
         "project": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1
         },
         "version": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1
         }
       },
       "additionalProperties": true
@@ -39,13 +41,82 @@
       ],
       "properties": {
         "system_id": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1
         },
         "star": {
-          "type": "object"
+          "type": "object",
+          "required": [
+            "name",
+            "mass_solar",
+            "radius_solar",
+            "temperature_k"
+          ],
+          "properties": {
+            "name": {
+              "type": "string",
+              "minLength": 1
+            },
+            "mass_solar": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "radius_solar": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "temperature_k": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          },
+          "additionalProperties": true
         },
         "planets": {
-          "type": "array"
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "radius_earth",
+              "mass_earth",
+              "equilibrium_temp_k",
+              "semimajor_axis_au",
+              "eccentricity"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "radius_earth": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "mass_earth": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "equilibrium_temp_k": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "semimajor_axis_au": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "eccentricity": {
+                "type": "number",
+                "minimum": 0,
+                "exclusiveMaximum": 1
+              },
+              "orbital_period_days": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              }
+            },
+            "additionalProperties": true
+          }
         }
       },
       "additionalProperties": true

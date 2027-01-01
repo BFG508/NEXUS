@@ -1,0 +1,8 @@
+{
+  "policy_id": "nexus.spartan_pointing.example.v1",
+  "description": "Explicit beam angles for SPARTAN assets. SPARTAN does not store pointing, so these values are scenario choices. Angles are in degrees, measured from the array axis.",
+  "default": {"beam_target_deg": 90.0, "pointing_error_deg": 0.0},
+  "assets": {
+    "A-002": {"beam_target_deg": 75.0, "pointing_error_deg": 3.0}
+  }
+}

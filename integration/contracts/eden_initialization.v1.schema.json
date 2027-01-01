@@ -22,10 +22,12 @@
       ],
       "properties": {
         "project": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1
         },
         "version": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1
         }
       },
       "additionalProperties": true
@@ -40,16 +42,193 @@
       ],
       "properties": {
         "population_size": {
-          "type": "integer"
+          "type": "integer",
+          "minimum": 2
         },
         "initial_doctrine_fractions": {
-          "type": "object"
+          "type": "object",
+          "required": [
+            "Egoist",
+            "Altruist",
+            "Utilitarian",
+            "StrictReciprocal"
+          ],
+          "properties": {
+            "Egoist": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "Altruist": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "Utilitarian": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "StrictReciprocal": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            }
+          },
+          "additionalProperties": true
         },
         "genome_centers": {
-          "type": "object"
+          "type": "object",
+          "required": [
+            "Egoist",
+            "Altruist",
+            "Utilitarian",
+            "StrictReciprocal"
+          ],
+          "properties": {
+            "Egoist": {
+              "type": "object",
+              "required": [
+                "base_cooperation",
+                "reciprocity",
+                "other_regard",
+                "forgiveness"
+              ],
+              "properties": {
+                "base_cooperation": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "reciprocity": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "other_regard": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "forgiveness": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                }
+              },
+              "additionalProperties": true
+            },
+            "Altruist": {
+              "type": "object",
+              "required": [
+                "base_cooperation",
+                "reciprocity",
+                "other_regard",
+                "forgiveness"
+              ],
+              "properties": {
+                "base_cooperation": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "reciprocity": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "other_regard": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "forgiveness": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                }
+              },
+              "additionalProperties": true
+            },
+            "Utilitarian": {
+              "type": "object",
+              "required": [
+                "base_cooperation",
+                "reciprocity",
+                "other_regard",
+                "forgiveness"
+              ],
+              "properties": {
+                "base_cooperation": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "reciprocity": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "other_regard": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "forgiveness": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                }
+              },
+              "additionalProperties": true
+            },
+            "StrictReciprocal": {
+              "type": "object",
+              "required": [
+                "base_cooperation",
+                "reciprocity",
+                "other_regard",
+                "forgiveness"
+              ],
+              "properties": {
+                "base_cooperation": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "reciprocity": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "other_regard": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "forgiveness": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                }
+              },
+              "additionalProperties": true
+            }
+          },
+          "additionalProperties": true
         },
         "mapping_policy": {
-          "type": "object"
+          "type": "object",
+          "required": [
+            "policy_id"
+          ],
+          "properties": {
+            "policy_id": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "additionalProperties": true
         }
       },
       "additionalProperties": true
