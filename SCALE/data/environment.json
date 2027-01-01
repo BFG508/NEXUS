@@ -11,5 +11,11 @@
     "transitions": {
       "Nominal": 40
     }
+  },
+  {
+    "name": "Solar_Flare",
+    "transitions": {
+      "Nominal": 60
+    }
   }
 ]

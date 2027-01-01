@@ -27,9 +27,12 @@ object EntityManager {
       // Deserialize the JSON array into a List of GameEntity objects
       val entities = read[List[GameEntity]](jsonString)
 
+      // Attribute names are case-insensitive, like entity names.
       // Populate the map for quick lookup by name
       entities.foreach { entity =>
-        activeEntities += (entity.name.toLowerCase -> entity)
+        activeEntities += (entity.name.toLowerCase -> entity.copy(
+          attributes = entity.attributes.map { case (key, formula) => key.toLowerCase -> formula }
+        ))
       }
     }.fold(
       exception => println(s"[System] Error parsing entities: ${exception.getMessage}"),

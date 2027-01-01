@@ -6,10 +6,10 @@ import scala.util.matching.Regex
  */
 object Main {
 
-  val definePattern: Regex = """^define\s+([a-zA-Z0-9_]+)\s*=\s*(.+)$""".r
-  val loadEntityPattern: Regex = """^load\s+entities\s+(.+)$""".r
-  val loadEnvPattern: Regex = """^load\s+environment\s+(.+)$""".r
-  val entityRollPattern: Regex = """^roll\s+([a-zA-Z0-9_]+)\s+with\s+([a-zA-Z0-9_]+)$""".r
+  val definePattern: Regex = """(?i)^define\s+([a-zA-Z0-9_]+)\s*=\s*(.+)$""".r
+  val loadEntityPattern: Regex = """(?i)^load\s+entities\s+(.+)$""".r
+  val loadEnvPattern: Regex = """(?i)^load\s+environment\s+(.+)$""".r
+  val entityRollPattern: Regex = """(?i)^roll\s+([a-zA-Z0-9_]+)\s+with\s+(.+)$""".r
 
   def main(args: Array[String]): Unit = {
     println("=======================================================")
@@ -23,6 +23,7 @@ object Main {
     println("  env tick                : Advances environment state")
     println("  env status              : Shows current environment")
     println("  roll <attr> with <id>   : e.g., 'roll strike with hero'")
+    println("  fusion on|off           : Uses the experimental entropy filter (off by default)")
     println("  telemetry show          : Displays PI Karma sparkline")
     println("  exit/quit               : Terminates the engine")
     println("-------------------------------------------------------")
@@ -31,9 +32,10 @@ object Main {
 
     while (isRunning) {
       val input = readLine("\nscale> ")
-      val command = Option(input).map(_.trim.toLowerCase).getOrElse("exit")
+      // File names keep their case. Only the command words ignore it.
+      val line = Option(input).map(_.trim).getOrElse("exit")
 
-      command match {
+      line.toLowerCase match {
         case "exit" | "quit" =>
           println("[System] Shutting down the engine. Goodbye!")
           isRunning = false
@@ -53,31 +55,46 @@ object Main {
         case "env status" =>
           println(s"[Environment] Current State: ${MarkovEngine.getCurrentStateName}")
 
-        case definePattern(macroName, diceExpression) =>
-          StateManager.addMacro(macroName, diceExpression)
+        case "fusion on" =>
+          EntropyFusionFilter.reset()
+          DiceEngine.fusionEnabled = true
+          println("[System] Entropy fusion is on. The dice are no longer fair.")
 
-        case loadEntityPattern(filePath) =>
-          EntityManager.loadEntities(filePath)
-
-        case loadEnvPattern(filePath) =>
-          MarkovEngine.loadStates(filePath)
-
-        case entityRollPattern(attribute, entityName) =>
-          EntityManager.getContextualRoll(entityName, attribute) match {
-            case Some(expression) =>
-              println(s"[System] $entityName uses $attribute -> Rolling: $expression")
-              executeRoll(expression)
-            case None =>
-              println(s"[Error] Could not find attribute '$attribute' for entity '$entityName'.")
-          }
+        case "fusion off" =>
+          DiceEngine.fusionEnabled = false
+          println("[System] Entropy fusion is off. The dice are fair.")
 
         case "" => // Ignore
 
-        case validCommand =>
-          executeRoll(StateManager.expandInput(validCommand))
+        case _ => runCommand(line)
       }
     }
   }
+
+  /** Commands that carry arguments, and dice expressions. */
+  private def runCommand(line: String): Unit =
+    line match {
+      case definePattern(macroName, diceExpression) =>
+        StateManager.addMacro(macroName, diceExpression)
+
+      case loadEntityPattern(filePath) =>
+        EntityManager.loadEntities(filePath)
+
+      case loadEnvPattern(filePath) =>
+        MarkovEngine.loadStates(filePath)
+
+      case entityRollPattern(attribute, entityName) =>
+        EntityManager.getContextualRoll(entityName, attribute) match {
+          case Some(expression) =>
+            println(s"[System] $entityName uses $attribute -> Rolling: $expression")
+            executeRoll(expression)
+          case None =>
+            println(s"[Error] Could not find attribute '$attribute' for entity '$entityName'.")
+        }
+
+      case validCommand =>
+        executeRoll(StateManager.expandInput(validCommand))
+    }
 
   /**
    * Helper method to encapsulate the roll execution and PI update cycle.

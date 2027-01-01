@@ -27,10 +27,12 @@ object MarkovEngine {
       val jsonString = source.mkString
       val loadedStates = read[List[EnvironmentState]](jsonString)
 
+      validate(loadedStates)
       states = loadedStates.map(s => s.name.toLowerCase -> s).toMap
 
-      // Initialize state to the first defined state if currently empty
-      if (loadedStates.nonEmpty && currentStateOpt.isEmpty) {
+      // A new environment starts in its first state.
+      currentStateOpt = None
+      if (loadedStates.nonEmpty) {
         currentStateOpt = Some(loadedStates.head)
         println(s"[System] Initial environment set to: ${loadedStates.head.name}")
       }
@@ -38,6 +40,16 @@ object MarkovEngine {
       exception => println(s"[System] Error parsing environments: ${exception.getMessage}"),
       _ => println(s"[System] Successfully loaded ${states.size} environment states.")
     )
+  }
+
+  /** Reject transitions that could never happen or that lead nowhere. */
+  private def validate(loaded: List[EnvironmentState]): Unit = {
+    val names = loaded.map(_.name.toLowerCase)
+    require(names.distinct.size == names.size, "state names must be unique")
+    for (state <- loaded; (target, threshold) <- state.transitions) {
+      require(names.contains(target.toLowerCase), s"${state.name} leads to the undefined state $target")
+      require(threshold >= 1 && threshold <= 100, s"${state.name} -> $target needs a threshold from 1 to 100")
+    }
   }
 
   /**
